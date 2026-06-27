@@ -1,0 +1,41 @@
+from typing import List, Optional
+from datetime import datetime, timezone
+from sqlalchemy.orm import Session
+from agentmesh_server.db.models import Agent
+
+class AgentRegistry:
+    def __init__(self, db: Session):
+        self.db = db
+
+    def register(self, agent_id: str, name: str) -> Agent:
+        agent = self.db.query(Agent).filter(Agent.id == agent_id).first()
+        now = datetime.now(timezone.utc)
+        if agent:
+            agent.name = name
+            agent.last_heartbeat_at = now
+        else:
+            agent = Agent(
+                id=agent_id,
+                name=name,
+                connected_at=now,
+                last_heartbeat_at=now
+            )
+            self.db.add(agent)
+        
+        self.db.commit()
+        self.db.refresh(agent)
+        return agent
+
+    def heartbeat(self, agent_id: str) -> None:
+        agent = self.db.query(Agent).filter(Agent.id == agent_id).first()
+        if not agent:
+            raise ValueError(f"Agent with id {agent_id} not found. Must register first.")
+        
+        agent.last_heartbeat_at = datetime.now(timezone.utc)
+        self.db.commit()
+
+    def list_agents(self) -> List[Agent]:
+        return self.db.query(Agent).all()
+
+    def get_agent(self, agent_id: str) -> Optional[Agent]:
+        return self.db.query(Agent).filter(Agent.id == agent_id).first()

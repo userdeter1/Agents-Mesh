@@ -1,0 +1,44 @@
+import asyncio
+from contextlib import asynccontextmanager
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+
+from agentmesh_server.db.session import engine
+from agentmesh_server.db.models import Base
+from agentmesh_server.api.agents import router as agents_router
+from agentmesh_server.registry.heartbeat import heartbeat_checker_task
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    # Initialisation de la base de données
+    Base.metadata.create_all(bind=engine)
+    
+    # Démarrage de la tâche de vérification du heartbeat
+    task = asyncio.create_task(heartbeat_checker_task())
+    
+    yield
+    
+    # Annulation de la tâche à l'arrêt
+    task.cancel()
+    try:
+        await task
+    except asyncio.CancelledError:
+        pass
+
+app = FastAPI(
+    title="AgentMesh Server",
+    description="Gestionnaire de flotte d'agents IA",
+    version="0.1.0",
+    lifespan=lifespan
+)
+
+# CORS ouvert pour le MVP
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+app.include_router(agents_router)
