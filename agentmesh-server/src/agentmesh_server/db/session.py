@@ -3,7 +3,6 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker, Session
 
 from agentmesh_server.config import settings
-from agentmesh_server.db.models import Base
 
 # sqlite in-memory needs StaticPool to share connection across threads if used across requests,
 # but for local dev with a file, standard configuration is fine.
@@ -14,6 +13,7 @@ if settings.database_url.startswith("sqlite"):
 
 engine = create_engine(settings.database_url, **engine_args)
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
+
 
 def get_db() -> Generator[Session, None, None]:
     db = SessionLocal()

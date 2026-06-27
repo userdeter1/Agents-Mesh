@@ -1,20 +1,20 @@
 # AgentMesh
 
-AgentMesh is a self-hosted AI agent fleet manager.
+AgentMesh est un gestionnaire de flotte d'agents IA auto-hébergé.
 
-## Getting Started
+## Démarrage rapide
 
-1. Set up the environment:
+1. Configuration de l'environnement :
    ```bash
    uv sync
    ```
 
-2. Run the server:
+2. Démarrage du serveur :
    ```bash
    uv run uvicorn agentmesh_server.main:app --reload
    ```
 
-3. Run the example agent:
+3. Lancement d'un agent de démonstration :
    ```bash
    uv run python examples/simple_agent.py
    ```

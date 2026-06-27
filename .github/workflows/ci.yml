@@ -1,0 +1,114 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+
+jobs:
+  test-server:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+          cache-dependency-glob: "uv.lock"
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        run: uv sync
+      - name: Run server tests
+        run: PYTHONPATH=agentmesh-server/src uv run pytest agentmesh-server/tests/
+
+  test-sdk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+          cache-dependency-glob: "uv.lock"
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        run: uv sync
+      - name: Run SDK tests
+        run: PYTHONPATH=agentmesh-sdk/src uv run pytest agentmesh-sdk/tests/
+
+  lint:
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+          cache-dependency-glob: "uv.lock"
+      - name: Run Ruff
+        run: uvx ruff check .
+
+  e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+          cache-dependency-glob: "uv.lock"
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        run: uv sync
+      - name: Start server in background
+        run: |
+          PYTHONPATH=agentmesh-server/src uv run uvicorn agentmesh_server.main:app --port 8000 &
+          echo $! > server.pid
+      - name: Wait for server
+        run: |
+          timeout 15 bash -c 'until curl --silent --fail http://localhost:8000/agents; do sleep 1; done'
+      - name: Verify empty registry
+        run: |
+          RESPONSE=$(curl -s http://localhost:8000/agents)
+          if [ "$RESPONSE" != "[]" ]; then
+            echo "Expected empty array, got $RESPONSE"
+            exit 1
+          fi
+      - name: Run agent and verify registration
+        run: |
+          PYTHONPATH=agentmesh-sdk/src uv run python examples/simple_agent.py &
+          AGENT_PID=$!
+          
+          # Attendre que l'agent se connecte
+          sleep 2
+          
+          # Vérifier la présence de l'agent
+          RESPONSE=$(curl -s http://localhost:8000/agents)
+          echo "Registry content: $RESPONSE"
+          
+          # Nettoyage de l'agent
+          kill $AGENT_PID || true
+          
+          if ! echo "$RESPONSE" | grep -q '"is_online":true'; then
+            echo "Agent is not marked as online!"
+            exit 1
+          fi
+      - name: Stop server
+        if: always()
+        run: |
+          if [ -f server.pid ]; then
+            kill $(cat server.pid) || true
+          fi

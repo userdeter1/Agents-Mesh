@@ -4,6 +4,7 @@ from agentmesh_sdk import MeshNode
 
 logging.basicConfig(level=logging.INFO)
 
+
 async def main():
     node = MeshNode(
         server_url="http://localhost:8000",
@@ -11,6 +12,7 @@ async def main():
         name="Agent de démonstration",
     )
     await node.connect()
+
 
 if __name__ == "__main__":
     try:
