@@ -18,3 +18,22 @@ AgentMesh est un gestionnaire de flotte d'agents IA auto-hébergé.
    ```bash
    uv run python examples/simple_agent.py
    ```
+
+## Lancer avec Docker
+
+Si vous préférez ne pas installer Python et `uv` localement, vous pouvez lancer le serveur avec Docker :
+
+1. Démarrez le serveur en arrière-plan :
+   ```bash
+   docker-compose up --build -d
+   ```
+
+2. Vérifiez que le serveur fonctionne :
+   ```bash
+   curl http://localhost:8000/agents
+   ```
+
+3. (Optionnel) Lancez un agent local pour s'y connecter :
+   ```bash
+   uv run python examples/simple_agent.py
+   ```
