@@ -23,7 +23,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install dependencies
-        run: uv sync --all-extras
+        run: uv sync --all-packages --all-extras
       - name: Run server tests
         run: PYTHONPATH=agentmesh-server/src uv run pytest agentmesh-server/tests/
 
@@ -41,7 +41,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install dependencies
-        run: uv sync --all-extras
+        run: uv sync --all-packages --all-extras
       - name: Run SDK tests
         run: PYTHONPATH=agentmesh-sdk/src uv run pytest agentmesh-sdk/tests/
 
@@ -72,7 +72,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install dependencies
-        run: uv sync --all-extras
+        run: uv sync --all-packages --all-extras
       - name: Start server in background
         run: |
           PYTHONPATH=agentmesh-server/src uv run uvicorn agentmesh_server.main:app --port 8000 > server.log 2>&1 &
