@@ -9,6 +9,7 @@ description = "AgentMesh Python SDK"
 requires-python = ">=3.12"
 dependencies = [
     "websockets>=12.0",
+    "pydantic-settings>=2.0.0",
 ]
 
 [project.optional-dependencies]
