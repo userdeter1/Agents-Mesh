@@ -1,6 +1,7 @@
 import pytest
 from unittest.mock import patch, MagicMock
 from agentmesh_sdk.node import MeshNode
+from agentmesh_sdk.config import settings
 
 
 def test_node_initialization():
@@ -39,3 +40,9 @@ async def test_connect_calls_transport():
 
         await node.connect()
         mock_connect.assert_called_once()
+
+
+def test_node_uses_default_settings_when_not_provided():
+    node = MeshNode(agent_id="test-agent", name="Test Agent")
+    assert node.server_url == settings.default_server_url
+    assert node.heartbeat_interval == settings.default_heartbeat_interval

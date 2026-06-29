@@ -14,6 +14,7 @@ name = "agentmesh-sdk"
 version = "0.1.0"
 source = { editable = "agentmesh-sdk" }
 dependencies = [
+    { name = "pydantic-settings" },
     { name = "websockets" },
 ]
 
@@ -25,6 +26,7 @@ dev = [
 
 [package.metadata]
 requires-dist = [
+    { name = "pydantic-settings", specifier = ">=2.0.0" },
     { name = "pytest", marker = "extra == 'dev'", specifier = ">=8.2.2" },
     { name = "pytest-asyncio", marker = "extra == 'dev'", specifier = ">=0.23.7" },
     { name = "websockets", specifier = ">=12.0" },
