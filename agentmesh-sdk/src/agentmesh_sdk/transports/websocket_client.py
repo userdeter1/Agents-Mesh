@@ -1,5 +1,6 @@
 import asyncio
 import json
+import uuid
 import logging
 import websockets
 from websockets.asyncio.client import ClientConnection
@@ -93,23 +94,42 @@ class WebSocketClientTransport:
             formatted_tools = []
             for tool in tools:
                 tool_dict = {}
-                # Extraction générique des propriétés de l'outil
-                if hasattr(tool, "toolCallId"): 
-                    tool_dict["toolCallId"] = tool.toolCallId
-                elif hasattr(tool, "id"): 
-                    tool_dict["toolCallId"] = tool.id
                 
-                if hasattr(tool, "toolCallName"): 
-                    tool_dict["toolCallName"] = tool.toolCallName
-                elif hasattr(tool, "function") and hasattr(tool.function, "name"): 
-                    tool_dict["toolCallName"] = tool.function.name
-                elif hasattr(tool, "name"): 
-                    tool_dict["toolCallName"] = tool.name
-                
-                if hasattr(tool, "content"): 
-                    tool_dict["content"] = tool.content
-                elif hasattr(tool, "result"): 
-                    tool_dict["content"] = tool.result
+                if isinstance(tool, dict):
+                    tool_dict["toolCallId"] = tool.get("tool_call_id") or tool.get("id", str(uuid.uuid4()))
+                    
+                    if "tool_name" in tool:
+                        tool_dict["toolCallName"] = tool["tool_name"]
+                    elif "function" in tool and isinstance(tool["function"], dict):
+                        tool_dict["toolCallName"] = tool["function"].get("name", "unknown_tool")
+                    else:
+                        tool_dict["toolCallName"] = tool.get("name", "unknown_tool")
+                        
+                    tool_dict["content"] = tool.get("content") or tool.get("result", "")
+                else:
+                    # Repli pour format objet (versions futures ou autres frameworks)
+                    if hasattr(tool, "toolCallId"): 
+                        tool_dict["toolCallId"] = tool.toolCallId
+                    elif hasattr(tool, "id"): 
+                        tool_dict["toolCallId"] = tool.id
+                    else:
+                        tool_dict["toolCallId"] = str(uuid.uuid4())
+                    
+                    if hasattr(tool, "toolCallName"): 
+                        tool_dict["toolCallName"] = tool.toolCallName
+                    elif hasattr(tool, "function") and hasattr(tool.function, "name"): 
+                        tool_dict["toolCallName"] = tool.function.name
+                    elif hasattr(tool, "name"): 
+                        tool_dict["toolCallName"] = tool.name
+                    else:
+                        tool_dict["toolCallName"] = "unknown_tool"
+                    
+                    if hasattr(tool, "content"): 
+                        tool_dict["content"] = tool.content
+                    elif hasattr(tool, "result"): 
+                        tool_dict["content"] = tool.result
+                    else:
+                        tool_dict["content"] = ""
                 
                 formatted_tools.append(tool_dict)
                 

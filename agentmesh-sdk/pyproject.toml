@@ -17,3 +17,11 @@ dev = [
     "pytest>=8.2.2",
     "pytest-asyncio>=0.23.7",
 ]
+examples = [
+    "agno>=2.6.20",
+]
+
+[dependency-groups]
+dev = [
+    "httpx>=0.28.1",
+]
