@@ -3,19 +3,23 @@ import json
 import logging
 import websockets
 from websockets.asyncio.client import ClientConnection
+from typing import Any
 from urllib.parse import urlparse, urlencode
+from agentmesh_sdk.transports.ag_ui_client import AgUIFormatter
 
 logger = logging.getLogger(__name__)
 
 
 class WebSocketClientTransport:
     def __init__(
-        self, server_url: str, agent_id: str, name: str, heartbeat_interval: int
+        self, server_url: str, agent_id: str, name: str, heartbeat_interval: int, agent: Any | None = None
     ):
         self.server_url = server_url
         self.agent_id = agent_id
         self.name = name
+        self.name = name
         self.heartbeat_interval = heartbeat_interval
+        self.agent = agent
 
         # Remplacement de http/https par ws/wss si besoin
         parsed = urlparse(server_url)
@@ -71,6 +75,39 @@ class WebSocketClientTransport:
                 logger.error(f"Heartbeat loop error: {e}")
                 break
 
+    async def _run_agent(self, message: str) -> tuple[str, list | None]:
+        """Exécute l'agent (ex: Agno) dans un thread séparé s'il est synchrone."""
+        def run_sync():
+            # Support basique pour l'API Agno : agent.run(message)
+            return self.agent.run(message)
+            
+        # Exécution dans un thread pour ne pas bloquer la boucle asynchrone
+        response = await asyncio.to_thread(run_sync)
+        
+        # L'objet de réponse Agno contient généralement .content et potentiellement .tools ou .tool_calls
+        content = getattr(response, "content", str(response))
+        tools = getattr(response, "tools", getattr(response, "tool_calls", None))
+        
+        formatted_tools = None
+        if tools:
+            formatted_tools = []
+            for tool in tools:
+                tool_dict = {}
+                # Extraction générique des propriétés de l'outil
+                if hasattr(tool, "toolCallId"): tool_dict["toolCallId"] = tool.toolCallId
+                elif hasattr(tool, "id"): tool_dict["toolCallId"] = tool.id
+                
+                if hasattr(tool, "toolCallName"): tool_dict["toolCallName"] = tool.toolCallName
+                elif hasattr(tool, "function") and hasattr(tool.function, "name"): tool_dict["toolCallName"] = tool.function.name
+                elif hasattr(tool, "name"): tool_dict["toolCallName"] = tool.name
+                
+                if hasattr(tool, "content"): tool_dict["content"] = tool.content
+                elif hasattr(tool, "result"): tool_dict["content"] = tool.result
+                
+                formatted_tools.append(tool_dict)
+                
+        return content, formatted_tools
+
     async def _receive_loop(self, websocket: ClientConnection) -> None:
         """Écoute les messages entrants (ex: chat depuis le serveur)."""
         try:
@@ -78,7 +115,25 @@ class WebSocketClientTransport:
                 try:
                     data = json.loads(message)
                     if data.get("type") == "chat":
-                        logger.info(f"Received chat message: {data.get('content')}")
+                        content = data.get("content", "")
+                        logger.info(f"Received chat message: {content}")
+                        if self.agent is not None:
+                            try:
+                                response_text, tools_used = await self._run_agent(content)
+                                events = AgUIFormatter.format_response(text=response_text, tools_used=tools_used)
+                                for event in events:
+                                    await websocket.send(json.dumps(event))
+                                # Signal de fin de génération au serveur pour éviter le timeout
+                                await websocket.send(json.dumps({"type": "chat_finished"}))
+                            except Exception as e:
+                                logger.error(f"Agent error: {e}")
+                                # Option : envoyer un message d'erreur formaté au serveur
+                                # events = AgUIFormatter.format_response(text=f"Une erreur est survenue : {str(e)}")
+                                # for event in events:
+                                #     await websocket.send(json.dumps(event))
+                                # Conformément aux consignes, on laisse le serveur timer-out
+                                # ou déclencher un RUN_ERROR si on choisit de ne rien envoyer, 
+                                # ou bien on choisit explicitement de ne rien envoyer ici.
                 except json.JSONDecodeError:
                     logger.warning(f"Received non-JSON message: {message}")
         except Exception as e:

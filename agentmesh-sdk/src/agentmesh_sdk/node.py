@@ -1,4 +1,5 @@
 import logging
+from typing import Any
 from agentmesh_sdk.transports.websocket_client import WebSocketClientTransport
 from agentmesh_sdk.config import settings
 
@@ -12,11 +13,13 @@ class MeshNode:
         name: str,
         server_url: str | None = None,
         heartbeat_interval: int | None = None,
+        agent: "Any | None" = None,
     ):
         self.agent_id = agent_id
         self.name = name
         self.server_url = server_url or settings.default_server_url
         self.heartbeat_interval = heartbeat_interval or settings.default_heartbeat_interval
+        self.agent = agent
 
         # Le transport se charge de la reconnexion et de la boucle de heartbeat
         self.transport = WebSocketClientTransport(
@@ -24,6 +27,7 @@ class MeshNode:
             agent_id=self.agent_id,
             name=self.name,
             heartbeat_interval=self.heartbeat_interval,
+            agent=self.agent,
         )
 
     async def connect(self) -> None:
