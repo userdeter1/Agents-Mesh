@@ -87,6 +87,9 @@ class AGUITransport(AgentTransport):
 
                 yield self._format_sse(event)
 
+            if open_message_id is not None:
+                raise RuntimeError("L'agent s'est déconnecté en laissant un message inachevé.")
+
             # Fin normale de l'exécution
             yield self._format_sse({
                 "type": "RUN_FINISHED",
