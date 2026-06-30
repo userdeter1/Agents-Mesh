@@ -93,43 +93,22 @@ class WebSocketClientTransport:
         if tools:
             formatted_tools = []
             for tool in tools:
-                tool_dict = {}
-                
                 if isinstance(tool, dict):
-                    tool_dict["toolCallId"] = tool.get("tool_call_id") or tool.get("id", str(uuid.uuid4()))
-                    
-                    if "tool_name" in tool:
-                        tool_dict["toolCallName"] = tool["tool_name"]
-                    elif "function" in tool and isinstance(tool["function"], dict):
-                        tool_dict["toolCallName"] = tool["function"].get("name", "unknown_tool")
-                    else:
-                        tool_dict["toolCallName"] = tool.get("name", "unknown_tool")
-                        
-                    tool_dict["content"] = tool.get("content") or tool.get("result", "")
+                    tool_dict = {
+                        "toolCallId": tool.get("tool_call_id") or tool.get("id") or str(uuid.uuid4()),
+                        "toolCallName": tool.get("tool_name") or (tool.get("function") or {}).get("name") or tool.get("name", "unknown_tool"),
+                        "content": tool.get("content") or tool.get("result", "")
+                    }
                 else:
                     # Repli pour format objet (versions futures ou autres frameworks)
-                    if hasattr(tool, "toolCallId"): 
-                        tool_dict["toolCallId"] = tool.toolCallId
-                    elif hasattr(tool, "id"): 
-                        tool_dict["toolCallId"] = tool.id
-                    else:
-                        tool_dict["toolCallId"] = str(uuid.uuid4())
+                    func_obj = getattr(tool, "function", None)
+                    func_name = getattr(func_obj, "name", None) if func_obj else None
                     
-                    if hasattr(tool, "toolCallName"): 
-                        tool_dict["toolCallName"] = tool.toolCallName
-                    elif hasattr(tool, "function") and hasattr(tool.function, "name"): 
-                        tool_dict["toolCallName"] = tool.function.name
-                    elif hasattr(tool, "name"): 
-                        tool_dict["toolCallName"] = tool.name
-                    else:
-                        tool_dict["toolCallName"] = "unknown_tool"
-                    
-                    if hasattr(tool, "content"): 
-                        tool_dict["content"] = tool.content
-                    elif hasattr(tool, "result"): 
-                        tool_dict["content"] = tool.result
-                    else:
-                        tool_dict["content"] = ""
+                    tool_dict = {
+                        "toolCallId": getattr(tool, "toolCallId", getattr(tool, "id", str(uuid.uuid4()))),
+                        "toolCallName": getattr(tool, "toolCallName", func_name or getattr(tool, "name", "unknown_tool")),
+                        "content": getattr(tool, "content", getattr(tool, "result", ""))
+                    }
                 
                 formatted_tools.append(tool_dict)
                 
