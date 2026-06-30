@@ -1,0 +1,67 @@
+import asyncio
+from typing import AsyncGenerator
+from fastapi import APIRouter, HTTPException, Request
+from fastapi.responses import StreamingResponse
+
+from agentmesh_server.transports.ag_ui import AGUITransport, RunAgentInput
+
+router = APIRouter()
+
+@router.post("/agents/{agent_id}/chat")
+async def chat_with_agent(agent_id: str, run_input: RunAgentInput, request: Request):
+    """
+    Ouvre un flux SSE relayant les événements AG-UI de l'exécution de l'agent
+    ciblé. Envoie d'abord le message utilisateur à l'agent via la connexion
+    WebSocket active, puis stream les événements émis par AGUITransport.
+
+    404 immédiat (avant ouverture du flux) si l'agent n'a pas de connexion
+    WebSocket active.
+    """
+    # Récupération du mécanisme d'accès partagé mis en place depuis api/agents.py
+    transports = getattr(request.app.state, "transports", {})
+    if agent_id not in transports:
+        raise HTTPException(
+            status_code=404,
+            detail=f"Agent '{agent_id}' n'est pas connecté",
+        )
+    
+    ws_transport = transports[agent_id]
+    user_msgs = [m for m in run_input.messages if m.role == "user"]
+    
+    # Implémentation factice (bouchon) de execute_run
+    # Incohérence signalée : L'étape 1 ne permet pas de lire autre chose que
+    # "heartbeat" sur la websocket. Cette implémentation sera remplacée
+    # dans une issue future lorsque WebSocketTransport aura une file d'attente (Queue)
+    # pour relayer les messages entrants à cette route.
+    async def _execute_run(a_id: str, r_input: RunAgentInput) -> AsyncGenerator[dict, None]:
+        # Simulons une réponse vide pour le moment pour que le client ne bloque pas
+        yield {"type": "TEXT_MESSAGE_START", "messageId": "msg-placeholder", "role": "assistant"}
+        yield {"type": "TEXT_MESSAGE_CONTENT", "messageId": "msg-placeholder", "delta": "[Simulation: Le serveur a reçu la requête, mais l'écoute de l'agent n'est pas encore implémentée.]"}
+        yield {"type": "TEXT_MESSAGE_END", "messageId": "msg-placeholder"}
+
+    agui_transport = AGUITransport(execute_run=_execute_run)
+
+    async def sse_generator():
+        try:
+            # ENVOI DU MESSAGE AU TOUT DEBUT DU FLUX
+            # Cet appel a lieu *après* l'ouverture de la connexion SSE, mais *avant* de
+            # déléguer à handle_run. 
+            # Cela réduit le risque de race condition car dès que l'agent reçoit le
+            # message, notre générateur est prêt à lire les réponses.
+            if user_msgs:
+                content = " ".join([m.content for m in user_msgs])
+                await ws_transport.send_message(agent_id, content)
+                
+            # Délégation de l'orchestration des événements AG-UI
+            async for chunk in agui_transport.handle_run(agent_id, run_input):
+                yield chunk
+        except Exception as e:
+            # En cas de crash inattendu (ex: WebSocket coupée brutalement), 
+            # on tente d'envoyer un RUN_ERROR pour fermer proprement le flux SSE.
+            import json
+            yield f"data: {json.dumps({'type': 'RUN_ERROR', 'threadId': run_input.threadId, 'runId': run_input.runId, 'message': str(e)})}\n\n"
+
+    return StreamingResponse(
+        sse_generator(),
+        media_type="text/event-stream"
+    )

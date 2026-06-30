@@ -55,4 +55,15 @@ async def websocket_endpoint(
 
     # Délégation au transport WebSocket
     transport = WebSocketTransport(registry)
-    await transport.handle_connection(agent_id, websocket)
+    
+    # Mécanisme d'accès partagé (Issue #10)
+    # Expose l'instance active pour que api/chat.py puisse appeler send_message
+    if not hasattr(websocket.app.state, "transports"):
+        websocket.app.state.transports = {}
+    websocket.app.state.transports[agent_id] = transport
+    
+    try:
+        await transport.handle_connection(agent_id, websocket)
+    finally:
+        if agent_id in websocket.app.state.transports:
+            del websocket.app.state.transports[agent_id]
