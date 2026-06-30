@@ -1,5 +1,6 @@
 import json
 import logging
+import asyncio
 from typing import Dict
 from fastapi import WebSocket, WebSocketDisconnect
 from agentmesh_server.transports.base import AgentTransport
@@ -13,10 +14,35 @@ class WebSocketTransport(AgentTransport):
         self.registry = registry
         # Stocke les connexions actives par agent_id pour pouvoir leur envoyer des messages
         self.active_connections: Dict[str, WebSocket] = {}
+        # Queues de réponses pour relayer les messages aux flux SSE
+        self._response_queues: Dict[str, asyncio.Queue] = {}
+
+    def get_connection(self, agent_id: str) -> WebSocket:
+        """
+        Retourne la connexion WebSocket active d'un agent.
+
+        Raises:
+            ValueError: Si l'agent n'a pas de connexion active.
+        """
+        if agent_id not in self.active_connections:
+            raise ValueError(f"Agent '{agent_id}' n'a pas de connexion WebSocket active.")
+        return self.active_connections[agent_id]
+
+    def get_response_queue(self, agent_id: str) -> asyncio.Queue:
+        """
+        Retourne la queue de réponses d'un agent.
+
+        Raises:
+            ValueError: Si l'agent n'a pas de queue active (non connecté).
+        """
+        if agent_id not in self._response_queues:
+            raise ValueError(f"Aucune queue de réponse pour l'agent '{agent_id}'.")
+        return self._response_queues[agent_id]
 
     async def handle_connection(self, agent_id: str, connection: WebSocket) -> None:
         await connection.accept()
         self.active_connections[agent_id] = connection
+        self._response_queues[agent_id] = asyncio.Queue()
 
         try:
             while True:
@@ -28,9 +54,9 @@ class WebSocketTransport(AgentTransport):
                     if msg_type == "heartbeat":
                         self.registry.heartbeat(agent_id)
                     else:
-                        logger.warning(
-                            f"Unknown message type '{msg_type}' from agent {agent_id}"
-                        )
+                        # Contrat attendu : les messages non-heartbeat doivent
+                        # être des événements AG-UI bruts (dict JSON).
+                        await self._response_queues[agent_id].put(message)
                 except json.JSONDecodeError:
                     logger.warning(
                         f"Invalid JSON received from agent {agent_id}: {data}"
@@ -46,6 +72,10 @@ class WebSocketTransport(AgentTransport):
         finally:
             if agent_id in self.active_connections:
                 del self.active_connections[agent_id]
+            # Signal de fin de stream pour le consommateur de la queue
+            if agent_id in self._response_queues:
+                await self._response_queues[agent_id].put(None)
+                del self._response_queues[agent_id]
 
     async def send_message(self, agent_id: str, content: str) -> None:
         """
@@ -53,7 +83,7 @@ class WebSocketTransport(AgentTransport):
         (Prêt à être branché à une route API dans une étape suivante)
         """
         if agent_id in self.active_connections:
-            websocket = self.active_connections[agent_id]
+            websocket = self.get_connection(agent_id)
             message = {"type": "chat", "content": content}
             await websocket.send_text(json.dumps(message))
         else:

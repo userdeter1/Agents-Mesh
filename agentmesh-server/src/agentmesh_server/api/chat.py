@@ -1,3 +1,4 @@
+import asyncio
 from typing import AsyncGenerator
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import StreamingResponse
@@ -27,16 +28,24 @@ async def chat_with_agent(agent_id: str, run_input: RunAgentInput, request: Requ
     ws_transport = transports[agent_id]
     user_msgs = [m for m in run_input.messages if m.role == "user"]
     
-    # Implémentation factice (bouchon) de execute_run
-    # Incohérence signalée : L'étape 1 ne permet pas de lire autre chose que
-    # "heartbeat" sur la websocket. Cette implémentation sera remplacée
-    # dans une issue future lorsque WebSocketTransport aura une file d'attente (Queue)
-    # pour relayer les messages entrants à cette route.
     async def _execute_run(a_id: str, r_input: RunAgentInput) -> AsyncGenerator[dict, None]:
-        # Simulons une réponse vide pour le moment pour que le client ne bloque pas
-        yield {"type": "TEXT_MESSAGE_START", "messageId": "msg-placeholder", "role": "assistant"}
-        yield {"type": "TEXT_MESSAGE_CONTENT", "messageId": "msg-placeholder", "delta": "[Simulation: Le serveur a reçu la requête, mais l'écoute de l'agent n'est pas encore implémentée.]"}
-        yield {"type": "TEXT_MESSAGE_END", "messageId": "msg-placeholder"}
+        """
+        Lit les messages de l'agent depuis sa queue de réponses et les yield
+        comme événements AG-UI bruts (dict) pour AGUITransport.handle_run.
+        """
+        queue = ws_transport.get_response_queue(a_id)
+        while True:
+            try:
+                # Timeout de 30s : si l'agent ne répond pas du tout (ou met trop de temps),
+                # on arrête d'attendre pour éviter de bloquer indéfiniment la route.
+                message = await asyncio.wait_for(queue.get(), timeout=30.0)
+            except asyncio.TimeoutError:
+                raise RuntimeError("L'agent n'a pas répondu dans le délai imparti (30s).")
+                
+            if message is None:
+                # Sentinel : l'agent a raccroché, fin du stream
+                break
+            yield message
 
     agui_transport = AGUITransport(execute_run=_execute_run)
 
