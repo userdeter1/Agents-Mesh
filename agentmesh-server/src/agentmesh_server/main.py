@@ -6,6 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from agentmesh_server.db.session import engine
 from agentmesh_server.db.models import Base
 from agentmesh_server.api.agents import router as agents_router
+from agentmesh_server.api.chat import router as chat_router
 from agentmesh_server.registry.heartbeat import heartbeat_checker_task
 
 
@@ -44,3 +45,4 @@ app.add_middleware(
 )
 
 app.include_router(agents_router)
+app.include_router(chat_router)
