@@ -28,7 +28,6 @@ async def test_non_heartbeat_message_goes_to_queue(mock_registry):
     transport = WebSocketTransport(mock_registry)
 
     # Simule une connexion WebSocket qui envoie un message puis se déconnecte
-    from fastapi.websockets import WebSocketDisconnect
 
     call_count = 0
     async def fake_receive_text():
