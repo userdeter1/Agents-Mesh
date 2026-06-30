@@ -1,5 +1,6 @@
 import asyncio
 import json
+import uuid
 import logging
 import websockets
 from websockets.asyncio.client import ClientConnection
@@ -92,24 +93,22 @@ class WebSocketClientTransport:
         if tools:
             formatted_tools = []
             for tool in tools:
-                tool_dict = {}
-                # Extraction générique des propriétés de l'outil
-                if hasattr(tool, "toolCallId"): 
-                    tool_dict["toolCallId"] = tool.toolCallId
-                elif hasattr(tool, "id"): 
-                    tool_dict["toolCallId"] = tool.id
-                
-                if hasattr(tool, "toolCallName"): 
-                    tool_dict["toolCallName"] = tool.toolCallName
-                elif hasattr(tool, "function") and hasattr(tool.function, "name"): 
-                    tool_dict["toolCallName"] = tool.function.name
-                elif hasattr(tool, "name"): 
-                    tool_dict["toolCallName"] = tool.name
-                
-                if hasattr(tool, "content"): 
-                    tool_dict["content"] = tool.content
-                elif hasattr(tool, "result"): 
-                    tool_dict["content"] = tool.result
+                if isinstance(tool, dict):
+                    tool_dict = {
+                        "toolCallId": tool.get("tool_call_id") or tool.get("id") or str(uuid.uuid4()),
+                        "toolCallName": tool.get("tool_name") or (tool.get("function") or {}).get("name") or tool.get("name", "unknown_tool"),
+                        "content": tool.get("content") or tool.get("result", "")
+                    }
+                else:
+                    # Repli pour format objet (versions futures ou autres frameworks)
+                    func_obj = getattr(tool, "function", None)
+                    func_name = getattr(func_obj, "name", None) if func_obj else None
+                    
+                    tool_dict = {
+                        "toolCallId": getattr(tool, "toolCallId", getattr(tool, "id", str(uuid.uuid4()))),
+                        "toolCallName": getattr(tool, "toolCallName", func_name or getattr(tool, "name", "unknown_tool")),
+                        "content": getattr(tool, "content", getattr(tool, "result", ""))
+                    }
                 
                 formatted_tools.append(tool_dict)
                 
