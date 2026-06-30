@@ -94,15 +94,22 @@ class WebSocketClientTransport:
             for tool in tools:
                 tool_dict = {}
                 # Extraction générique des propriétés de l'outil
-                if hasattr(tool, "toolCallId"): tool_dict["toolCallId"] = tool.toolCallId
-                elif hasattr(tool, "id"): tool_dict["toolCallId"] = tool.id
+                if hasattr(tool, "toolCallId"): 
+                    tool_dict["toolCallId"] = tool.toolCallId
+                elif hasattr(tool, "id"): 
+                    tool_dict["toolCallId"] = tool.id
                 
-                if hasattr(tool, "toolCallName"): tool_dict["toolCallName"] = tool.toolCallName
-                elif hasattr(tool, "function") and hasattr(tool.function, "name"): tool_dict["toolCallName"] = tool.function.name
-                elif hasattr(tool, "name"): tool_dict["toolCallName"] = tool.name
+                if hasattr(tool, "toolCallName"): 
+                    tool_dict["toolCallName"] = tool.toolCallName
+                elif hasattr(tool, "function") and hasattr(tool.function, "name"): 
+                    tool_dict["toolCallName"] = tool.function.name
+                elif hasattr(tool, "name"): 
+                    tool_dict["toolCallName"] = tool.name
                 
-                if hasattr(tool, "content"): tool_dict["content"] = tool.content
-                elif hasattr(tool, "result"): tool_dict["content"] = tool.result
+                if hasattr(tool, "content"): 
+                    tool_dict["content"] = tool.content
+                elif hasattr(tool, "result"): 
+                    tool_dict["content"] = tool.result
                 
                 formatted_tools.append(tool_dict)
                 

@@ -1,9 +1,8 @@
 import pytest
+import logging
 import json
-import asyncio
-from unittest.mock import MagicMock, patch, AsyncMock
+from unittest.mock import MagicMock, AsyncMock
 from agentmesh_sdk.node import MeshNode
-from agentmesh_sdk.transports.websocket_client import WebSocketClientTransport
 
 @pytest.fixture
 def mock_websocket():
@@ -11,8 +10,6 @@ def mock_websocket():
     # On simule un seul message entrant et on termine l'itération
     ws.__aiter__.return_value = [json.dumps({"type": "chat", "content": "Hello"})]
     return ws
-
-import logging
 
 @pytest.mark.asyncio
 async def test_node_without_agent(mock_websocket, caplog):
