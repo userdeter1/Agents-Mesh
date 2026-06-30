@@ -42,8 +42,8 @@ async def chat_with_agent(agent_id: str, run_input: RunAgentInput, request: Requ
             except asyncio.TimeoutError:
                 raise RuntimeError("L'agent n'a pas répondu dans le délai imparti (30s).")
                 
-            if message is None:
-                # Sentinel : l'agent a raccroché, fin du stream
+            if message is None or message.get("type") == "chat_finished":
+                # Sentinel : l'agent a raccroché ou a signalé la fin, fin du stream
                 break
             yield message
 
