@@ -34,7 +34,8 @@ async def test_run_emits_events_in_correct_order():
 @pytest.mark.asyncio
 async def test_run_error_replaces_run_finished_on_exception():
     async def mock_execute_error(agent_id, run_input):
-        yield {"type": "TEXT_MESSAGE_START", "messageId": "msg-1", "role": "assistant"}
+        if False:
+            yield {}
         raise ValueError("Simulated error")
 
     transport = AGUITransport(execute_run=mock_execute_error)
@@ -47,6 +48,27 @@ async def test_run_error_replaces_run_finished_on_exception():
     assert "RUN_ERROR" in types
     assert "RUN_FINISHED" not in types
     assert events[-1]["message"] == "Simulated error"
+
+@pytest.mark.asyncio
+async def test_run_error_closes_open_text_message():
+    async def mock_execute_late_error(agent_id, run_input):
+        yield {"type": "TEXT_MESSAGE_START", "messageId": "msg-1", "role": "assistant"}
+        yield {"type": "TEXT_MESSAGE_CONTENT", "messageId": "msg-1", "delta": "Bonj"}
+        raise RuntimeError("Connexion agent perdue en plein milieu")
+
+    transport = AGUITransport(execute_run=mock_execute_late_error)
+    run_input = RunAgentInput(threadId="t", runId="r", messages=[])
+
+    events = [json.loads(line.removeprefix("data: ").strip())
+              async for line in transport.handle_run("agent-1", run_input)]
+
+    types = [e["type"] for e in events]
+    assert "RUN_ERROR" in types
+    assert "RUN_FINISHED" not in types
+    assert "TEXT_MESSAGE_END" in types
+    # Ensure TEXT_MESSAGE_END appears exactly before RUN_ERROR
+    assert types[-2] == "TEXT_MESSAGE_END"
+    assert types[-1] == "RUN_ERROR"
 
 @pytest.mark.asyncio
 async def test_tool_call_events_omitted_when_no_tool_used():

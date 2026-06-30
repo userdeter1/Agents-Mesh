@@ -57,7 +57,18 @@ class AGUITransport(AgentTransport):
         RUN_STARTED -> TEXT_MESSAGE_START -> TEXT_MESSAGE_CONTENT (1..n)
         [-> TOOL_CALL_START -> TOOL_CALL_RESULT]* -> TEXT_MESSAGE_END
         -> RUN_FINISHED (ou RUN_ERROR à la place, si exception)
+        
+        Réponses aux questions d'architecture sur `execute_run` :
+        1. L'implémentation concrète de `execute_run` sera codée lors de la création
+           de la route `POST /agents/{agent_id}/chat` (issue dédiée à l'API Chat).
+        2. Cette implémentation vivra idéalement dans un nouveau module d'orchestration
+           (ex: `services/chat.py`) ou directement comme closure dans `api/chat.py`,
+           pour lier la requête HTTP à la connexion WebSocket active.
+        3. La signature `Callable[[str, RunAgentInput], AsyncGenerator[dict, None]]`
+           reste suffisante : elle découple parfaitement le cycle de vie AG-UI du
+           transport WebSocket sous-jacent.
         """
+        open_message_id = None
         try:
             # Toujours commencer par RUN_STARTED
             yield self._format_sse({
@@ -68,6 +79,12 @@ class AGUITransport(AgentTransport):
 
             # Récupération et relais des événements générés par l'agent via le transport sous-jacent
             async for event in self.execute_run(agent_id, run_input):
+                event_type = event.get("type")
+                if event_type == "TEXT_MESSAGE_START":
+                    open_message_id = event.get("messageId")
+                elif event_type == "TEXT_MESSAGE_END":
+                    open_message_id = None
+
                 yield self._format_sse(event)
 
             # Fin normale de l'exécution
@@ -78,6 +95,13 @@ class AGUITransport(AgentTransport):
             })
 
         except Exception as e:
+            # Clôturer un message texte éventuellement resté ouvert
+            if open_message_id is not None:
+                yield self._format_sse({
+                    "type": "TEXT_MESSAGE_END",
+                    "messageId": open_message_id
+                })
+            
             # En cas d'erreur, intercepter et émettre RUN_ERROR (remplace RUN_FINISHED)
             yield self._format_sse({
                 "type": "RUN_ERROR",
