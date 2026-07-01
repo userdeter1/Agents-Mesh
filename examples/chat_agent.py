@@ -1,8 +1,9 @@
 import asyncio
 import os
 from agno.agent import Agent
-from agno.models.openai import OpenAIChat
+from agno.models.groq import Groq
 from agentmesh_sdk import MeshNode
+from dotenv import load_dotenv
 
 def get_current_time() -> str:
     """Retourne l'heure actuelle."""
@@ -10,13 +11,15 @@ def get_current_time() -> str:
     return datetime.now().strftime("%H:%M:%S")
 
 async def main():
-    # INFO: Définir OPENAI_API_KEY dans l'environnement pour que ce test fonctionne avec un vrai modèle
-    if not os.environ.get("OPENAI_API_KEY"):
-        print("ATTENTION: La variable d'environnement OPENAI_API_KEY n'est pas définie.")
-        print("Veuillez définir cette variable (export OPENAI_API_KEY=sk-...) avant d'exécuter.")
+    # Load environment variables from .env file
+    load_dotenv(os.path.join(os.path.dirname(__file__), "..", ".env"))
+    
+    if not os.environ.get("GROQ_API_KEY"):
+        print("ATTENTION: La variable d'environnement GROQ_API_KEY n'est pas définie.")
+        print("Veuillez définir cette variable avant d'exécuter.")
 
     agent = Agent(
-        model=OpenAIChat(id="gpt-4o-mini"),
+        model=Groq(id="llama-3.3-70b-versatile"),
         tools=[get_current_time],
         instructions="Tu es un assistant simple et concis. Si on te demande l'heure, utilise ton outil.",
     )

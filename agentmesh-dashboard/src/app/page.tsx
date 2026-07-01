@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { checkHealth } from "@/lib/api";
 import AgentList from "@/components/AgentList";
+import ChatPanel from "@/components/ChatPanel";
 
 export default function Home() {
   const [serverOk, setServerOk] = useState<boolean | null>(null);
@@ -59,22 +60,11 @@ export default function Home() {
           </div>
         </aside>
 
-        <main className="flex-1 flex items-center justify-center">
-          {selectedAgentId ? (
-            <p className="text-sm text-gray-500">
-              Chat with agent{" "}
-              <code className="font-mono text-gray-400 bg-white/5 px-1.5 py-0.5 rounded">
-                {selectedAgentId}
-              </code>{" "}
-              — coming soon (Issue #6)
-            </p>
-          ) : (
-            <p className="text-sm text-gray-500">
-              Select an agent to start chatting
-            </p>
-          )}
+        <main className="flex-1 flex overflow-hidden">
+          <ChatPanel agentId={selectedAgentId} />
         </main>
       </div>
     </div>
   );
 }
+
