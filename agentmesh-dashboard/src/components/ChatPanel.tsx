@@ -106,13 +106,13 @@ export default function ChatPanel({ agentId }: ChatPanelProps) {
 
       case "TOOL_CALL_RESULT":
         // Optional for MVP — show result discretely if present
-        if (event.result) {
+        if (event.content) {
           setMessages((prev) => [
             ...prev,
             {
               id: crypto.randomUUID(),
               role: "tool",
-              content: `↩ Résultat : ${String(event.result)}`,
+              content: `↩ Résultat : ${String(event.content)}`,
             },
           ]);
         }
