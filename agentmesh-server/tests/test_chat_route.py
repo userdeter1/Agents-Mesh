@@ -14,6 +14,8 @@ def test_chat_returns_404_when_agent_not_connected():
 
 def test_chat_streams_sse_events_for_connected_agent(monkeypatch):
     class MockTransport:
+        def acquire_run(self, agent_id): return True
+        def release_run(self, agent_id): pass
         async def send_message(self, agent_id, content):
             pass
             
@@ -47,6 +49,8 @@ def test_chat_sends_user_message_via_websocket(monkeypatch):
     sent_messages = []
     
     class MockTransport:
+        def acquire_run(self, agent_id): return True
+        def release_run(self, agent_id): pass
         async def send_message(self, agent_id, content):
             sent_messages.append((agent_id, content))
             
