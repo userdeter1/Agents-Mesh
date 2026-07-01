@@ -16,6 +16,23 @@ class WebSocketTransport(AgentTransport):
         self.active_connections: Dict[str, WebSocket] = {}
         # Queues de réponses pour relayer les messages aux flux SSE
         self._response_queues: Dict[str, asyncio.Queue] = {}
+        # Verrous rudimentaires (booléen) pour rejeter les conversations simultanées vers le même agent
+        # Option A retenue : plus simple et suffisant pour le MVP.
+        self.active_runs: set[str] = set()
+
+    def acquire_run(self, agent_id: str) -> bool:
+        """
+        Tente d'acquérir le verrou pour démarrer une conversation avec cet agent.
+        Retourne True si succès, False si une conversation est déjà en cours.
+        """
+        if agent_id in self.active_runs:
+            return False
+        self.active_runs.add(agent_id)
+        return True
+
+    def release_run(self, agent_id: str) -> None:
+        """Libère le verrou de conversation de l'agent."""
+        self.active_runs.discard(agent_id)
 
     def get_connection(self, agent_id: str) -> WebSocket:
         """

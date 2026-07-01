@@ -241,3 +241,60 @@ def test_two_agents_connected_simultaneously_no_interference():
 
         assert content_a == "Je suis A"
         assert content_b == "Je suis B"
+
+
+def test_concurrent_chat_rejected_with_409():
+    """
+    Deux requêtes POST /chat simultanées vers le même agent (Option A).
+    La première obtient le verrou, la deuxième est rejetée avec 409 Conflict.
+    """
+    with TestClient(app) as client:
+        agent_id = "agent-concurrent"
+        ready = threading.Event()
+        
+        # Un agent qui bloque un peu après avoir reçu le message
+        # pour s'assurer que la conversation 1 est bien "en cours"
+        def slow_agent(c: TestClient, a_id: str, name: str, r_event: threading.Event):
+            with c.websocket_connect(f"/agents/{a_id}/connect?name={name}") as ws:
+                ws.send_text(json.dumps({"type": "heartbeat"}))
+                r_event.set()
+                msg = json.loads(ws.receive_text())
+                assert msg.get("type") == "chat"
+                import time
+                time.sleep(1) # Bloque intentionnellement la première requête
+                ws.send_text(json.dumps({"type": "RUN_FINISHED", "runId": "r1", "threadId": "t1"}))
+
+        agent_thread = threading.Thread(
+            target=slow_agent, args=(client, agent_id, "Slow Agent", ready)
+        )
+        agent_thread.start()
+        ready.wait(timeout=3.0)
+
+        # Lancer la première requête dans un thread pour qu'elle bloque
+        response1 = {}
+        def request1():
+            response1["res"] = client.post(
+                f"/agents/{agent_id}/chat",
+                json={"threadId": "t1", "runId": "r1", "messages": [{"id": "m1", "role": "user", "content": "1"}]},
+            )
+        
+        t1 = threading.Thread(target=request1)
+        t1.start()
+        
+        # Laisser un petit temps pour que le POST 1 démarre et acquière le verrou
+        import time
+        time.sleep(0.2)
+        
+        # Lancer la deuxième requête en parallèle (même agent_id)
+        response2 = client.post(
+            f"/agents/{agent_id}/chat",
+            json={"threadId": "t2", "runId": "r2", "messages": [{"id": "m2", "role": "user", "content": "2"}]},
+        )
+        
+        assert response2.status_code == 409
+        assert "déjà en cours" in response2.json()["detail"]
+        
+        t1.join(timeout=5.0)
+        agent_thread.join(timeout=5.0)
+        
+        assert response1["res"].status_code == 200

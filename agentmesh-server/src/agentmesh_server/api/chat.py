@@ -26,6 +26,13 @@ async def chat_with_agent(agent_id: str, run_input: RunAgentInput, request: Requ
         )
     
     ws_transport = transports[agent_id]
+    
+    if not ws_transport.acquire_run(agent_id):
+        raise HTTPException(
+            status_code=409,
+            detail=f"Une conversation est déjà en cours avec cet agent '{agent_id}'."
+        )
+
     user_msgs = [m for m in run_input.messages if m.role == "user"]
     
     async def _execute_run(a_id: str, r_input: RunAgentInput) -> AsyncGenerator[dict, None]:
@@ -68,6 +75,8 @@ async def chat_with_agent(agent_id: str, run_input: RunAgentInput, request: Requ
             # on tente d'envoyer un RUN_ERROR pour fermer proprement le flux SSE.
             import json
             yield f"data: {json.dumps({'type': 'RUN_ERROR', 'threadId': run_input.threadId, 'runId': run_input.runId, 'message': str(e)})}\n\n"
+        finally:
+            ws_transport.release_run(agent_id)
 
     return StreamingResponse(
         sse_generator(),
