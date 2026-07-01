@@ -18,7 +18,6 @@ class WebSocketClientTransport:
         self.server_url = server_url
         self.agent_id = agent_id
         self.name = name
-        self.name = name
         self.heartbeat_interval = heartbeat_interval
         self.agent = agent
 
