@@ -70,6 +70,14 @@ class WebSocketTransport(AgentTransport):
 
                     if msg_type == "heartbeat":
                         self.registry.heartbeat(agent_id)
+                    elif msg_type in ("task_result", "task_error"):
+                        task_id = message.get("taskId")
+                        task_store = getattr(connection.app.state, "task_store", None)
+                        if task_store and task_id:
+                            if msg_type == "task_result":
+                                task_store.update_status(task_id, status="completed", output=message.get("output"))
+                            elif msg_type == "task_error":
+                                task_store.update_status(task_id, status="failed", error=message.get("error"))
                     else:
                         # Contrat attendu : les messages non-heartbeat doivent
                         # être des événements AG-UI bruts (dict JSON).
@@ -99,9 +107,15 @@ class WebSocketTransport(AgentTransport):
         Envoie un message à l'agent connecté.
         (Prêt à être branché à une route API dans une étape suivante)
         """
+        message = {"type": "chat", "content": content}
+        await self.send_raw_message(agent_id, message)
+
+    async def send_raw_message(self, agent_id: str, message: dict) -> None:
+        """
+        Envoie un message brut (dictionnaire JSON) à l'agent connecté.
+        """
         if agent_id in self.active_connections:
             websocket = self.get_connection(agent_id)
-            message = {"type": "chat", "content": content}
             await websocket.send_text(json.dumps(message))
         else:
             raise ValueError(f"Agent {agent_id} is not connected via WebSocket")

@@ -113,6 +113,10 @@ def test_create_and_get_task_success(monkeypatch):
 
     monkeypatch.setattr("agentmesh_server.api.a2a.AgentRegistry", MockRegistry)
 
+    from unittest.mock import AsyncMock
+    mock_ws_transport = AsyncMock()
+    app.state.transports = {"agent-target": mock_ws_transport}
+
     # 1. Create task
     response = client.post(
         "/agents/agent-target/tasks",
@@ -121,15 +125,20 @@ def test_create_and_get_task_success(monkeypatch):
     assert response.status_code == 200
     data = response.json()
     assert "taskId" in data
-    assert data["status"] == "submitted"
+    assert data["status"] == "working"
     task_id = data["taskId"]
+    
+    mock_ws_transport.send_raw_message.assert_called_once_with(
+        "agent-target", 
+        {"type": "task", "taskId": task_id, "input": "Hello"}
+    )
 
     # 2. Get task
     response2 = client.get(f"/agents/agent-target/tasks/{task_id}")
     assert response2.status_code == 200
     data2 = response2.json()
     assert data2["taskId"] == task_id
-    assert data2["status"] == "submitted"
+    assert data2["status"] == "working"
     assert data2["output"] is None
     assert data2["error"] is None
 
@@ -157,6 +166,24 @@ def test_create_task_agent_offline(monkeypatch):
 
     response = client.post(
         "/agents/agent-offline/tasks",
+        json={"fromAgentId": "agent-source", "input": "Hello"}
+    )
+    assert response.status_code == 404
+    assert response.json()["detail"] == "Agent disconnected"
+
+def test_create_task_agent_no_ws_transport(monkeypatch):
+    class MockAgent:
+        id = "agent-no-ws"
+        is_online = True
+    class MockRegistry:
+        def __init__(self, db): pass
+        def get_agent(self, agent_id): return MockAgent()
+    monkeypatch.setattr("agentmesh_server.api.a2a.AgentRegistry", MockRegistry)
+    
+    app.state.transports = {}
+
+    response = client.post(
+        "/agents/agent-no-ws/tasks",
         json={"fromAgentId": "agent-source", "input": "Hello"}
     )
     assert response.status_code == 404
