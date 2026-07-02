@@ -1,0 +1,95 @@
+from fastapi.testclient import TestClient
+from agentmesh_server.main import app
+
+client = TestClient(app)
+
+def test_get_agent_card_success(monkeypatch):
+    class MockAgent:
+        id = "agent-researcher-1"
+        name = "Agent Chercheur"
+        description = "Répond à des questions factuelles simples"
+        skills = "research,fact_lookup"
+        is_online = True
+
+    class MockRegistry:
+        def __init__(self, db):
+            self.db = db
+            
+        def get_agent(self, agent_id):
+            if agent_id == "agent-researcher-1":
+                return MockAgent()
+            return None
+
+    monkeypatch.setattr("agentmesh_server.api.a2a.AgentRegistry", MockRegistry)
+
+    response = client.get("/agents/agent-researcher-1/card")
+    assert response.status_code == 200
+    assert response.json() == {
+        "id": "agent-researcher-1",
+        "name": "Agent Chercheur",
+        "description": "Répond à des questions factuelles simples",
+        "skills": ["research", "fact_lookup"],
+        "url": "/agents/agent-researcher-1"
+    }
+
+def test_get_agent_card_empty_skills(monkeypatch):
+    class MockAgent:
+        id = "agent-empty-skills"
+        name = "Agent No Skills"
+        description = "Has no skills"
+        skills = ""
+        is_online = True
+
+    class MockRegistry:
+        def __init__(self, db):
+            pass
+            
+        def get_agent(self, agent_id):
+            return MockAgent()
+
+    monkeypatch.setattr("agentmesh_server.api.a2a.AgentRegistry", MockRegistry)
+
+    response = client.get("/agents/agent-empty-skills/card")
+    assert response.status_code == 200
+    assert response.json() == {
+        "id": "agent-empty-skills",
+        "name": "Agent No Skills",
+        "description": "Has no skills",
+        "skills": [],
+        "url": "/agents/agent-empty-skills"
+    }
+
+def test_get_agent_card_not_found(monkeypatch):
+    class MockRegistry:
+        def __init__(self, db):
+            pass
+            
+        def get_agent(self, agent_id):
+            return None
+
+    monkeypatch.setattr("agentmesh_server.api.a2a.AgentRegistry", MockRegistry)
+
+    response = client.get("/agents/unknown/card")
+    assert response.status_code == 404
+    assert response.json()["detail"] == "Agent not found"
+
+def test_get_agent_card_offline(monkeypatch):
+    class MockAgent:
+        id = "agent-offline"
+        name = "Agent Offline"
+        description = ""
+        skills = ""
+        is_online = False
+
+    class MockRegistry:
+        def __init__(self, db):
+            pass
+            
+        def get_agent(self, agent_id):
+            return MockAgent()
+
+    monkeypatch.setattr("agentmesh_server.api.a2a.AgentRegistry", MockRegistry)
+
+    response = client.get("/agents/agent-offline/card")
+    assert response.status_code == 404
+    assert response.json()["detail"] == "Agent disconnected"

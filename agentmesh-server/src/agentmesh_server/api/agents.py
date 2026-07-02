@@ -35,6 +35,8 @@ async def websocket_endpoint(
     websocket: WebSocket,
     agent_id: str,
     name: str = Query("Unknown Agent"),
+    description: str = Query(""),
+    skills: List[str] = Query(default=[]),
     db: Session = Depends(get_db),
 ):
     """
@@ -51,7 +53,7 @@ async def websocket_endpoint(
 
     registry = AgentRegistry(db)
     # Enregistrement initial de l'agent
-    registry.register(agent_id=agent_id, name=name)
+    registry.register(agent_id=agent_id, name=name, description=description, skills=skills)
 
     # Délégation au transport WebSocket
     transport = WebSocketTransport(registry)
