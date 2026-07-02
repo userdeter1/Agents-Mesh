@@ -1,7 +1,5 @@
-import pytest
-from datetime import datetime, timezone
 import time
-from agentmesh_server.a2a.task_store import TaskStore, Task
+from agentmesh_server.a2a.task_store import TaskStore
 
 def test_task_lifecycle_completed():
     store = TaskStore()
@@ -47,7 +45,6 @@ def test_task_lifecycle_failed():
     
     # 1. Create task
     task = store.create(from_agent_id="agent-1", to_agent_id="agent-3", input="Divide by zero.")
-    initial_updated_at = task.updated_at
     
     time.sleep(0.01)
     
