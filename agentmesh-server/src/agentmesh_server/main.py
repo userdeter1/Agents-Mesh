@@ -10,10 +10,11 @@ from agentmesh_server.api.chat import router as chat_router
 from agentmesh_server.api.health import router as health_router
 from agentmesh_server.api.a2a import router as a2a_router
 from agentmesh_server.registry.heartbeat import heartbeat_checker_task
-
+from agentmesh_server.a2a.task_store import TaskStore
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    app.state.task_store = TaskStore()
     # Initialisation de la base de données
     Base.metadata.create_all(bind=engine)
 
@@ -46,7 +47,5 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-app.include_router(agents_router)
-app.include_router(chat_router)
-app.include_router(health_router)
-app.include_router(a2a_router)
+for r in [agents_router, chat_router, health_router, a2a_router]:
+    app.include_router(r)
