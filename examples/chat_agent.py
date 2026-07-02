@@ -21,7 +21,7 @@ async def main():
     agent = Agent(
         model=Groq(id="llama-3.3-70b-versatile"),
         tools=[get_current_time],
-        instructions="Tu es un assistant simple et concis. Si on te demande l'heure, utilise ton outil.",
+        instructions="Tu es un assistant utile et concis. Utilise ton outil UNIQUEMENT si l'utilisateur te demande explicitement l'heure. S'il te pose une autre question, réponds naturellement sans utiliser d'outil.",
     )
     node = MeshNode(agent_id="chat-agent-1", name="Agent de chat AG-UI", agent=agent)
     print("Démarrage de l'agent de chat. En attente de messages...")
