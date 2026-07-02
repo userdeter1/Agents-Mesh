@@ -9,8 +9,10 @@ router = APIRouter()
 def get_agent_card(agent_id: str, db: Session = Depends(get_db)):
     registry = AgentRegistry(db)
     agent = registry.get_agent(agent_id)
-    if not agent or not agent.is_online:
-        raise HTTPException(status_code=404, detail="Agent not found or disconnected")
+    if not agent:
+        raise HTTPException(status_code=404, detail="Agent not found")
+    if not agent.is_online:
+        raise HTTPException(status_code=404, detail="Agent disconnected")
 
     skills_list = [s.strip() for s in agent.skills.split(",")] if agent.skills else []
 

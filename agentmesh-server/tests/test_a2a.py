@@ -71,6 +71,7 @@ def test_get_agent_card_not_found(monkeypatch):
 
     response = client.get("/agents/unknown/card")
     assert response.status_code == 404
+    assert response.json()["detail"] == "Agent not found"
 
 def test_get_agent_card_offline(monkeypatch):
     class MockAgent:
@@ -91,3 +92,4 @@ def test_get_agent_card_offline(monkeypatch):
 
     response = client.get("/agents/agent-offline/card")
     assert response.status_code == 404
+    assert response.json()["detail"] == "Agent disconnected"
