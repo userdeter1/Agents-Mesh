@@ -12,6 +12,8 @@ class Agent(Base):
 
     id: Mapped[str] = mapped_column(String, primary_key=True, index=True)
     name: Mapped[str] = mapped_column(String)
+    description: Mapped[str] = mapped_column(String, default="")
+    skills: Mapped[str] = mapped_column(String, default="")
     status: Mapped[str] = mapped_column(String, default="private")
     connected_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=lambda: datetime.now(timezone.utc)

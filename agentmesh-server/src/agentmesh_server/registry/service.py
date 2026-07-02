@@ -8,15 +8,18 @@ class AgentRegistry:
     def __init__(self, db: Session):
         self.db = db
 
-    def register(self, agent_id: str, name: str) -> Agent:
+    def register(self, agent_id: str, name: str, description: str = "", skills: Optional[List[str]] = None) -> Agent:
         agent = self.db.query(Agent).filter(Agent.id == agent_id).first()
         now = datetime.now(timezone.utc)
+        skills_str = ",".join(skills) if skills else ""
         if agent:
             agent.name = name
+            agent.description = description
+            agent.skills = skills_str
             agent.last_heartbeat_at = now
         else:
             agent = Agent(
-                id=agent_id, name=name, connected_at=now, last_heartbeat_at=now
+                id=agent_id, name=name, description=description, skills=skills_str, connected_at=now, last_heartbeat_at=now
             )
             self.db.add(agent)
 
