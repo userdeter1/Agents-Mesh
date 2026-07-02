@@ -74,3 +74,58 @@ async def test_sentinel_put_on_disconnect(mock_registry):
 
     # La queue ne doit plus exister après déconnexion
     assert "agent-1" not in transport._response_queues
+
+@pytest.mark.asyncio
+async def test_task_result_updates_task_store(mock_registry):
+    transport = WebSocketTransport(mock_registry)
+    mock_store = MagicMock()
+
+    call_count = 0
+    async def fake_receive_text():
+        nonlocal call_count
+        call_count += 1
+        if call_count == 1:
+            return '{"type": "task_result", "taskId": "task-123", "output": "Paris"}'
+        await asyncio.sleep(999)
+
+    mock_ws = AsyncMock()
+    mock_ws.receive_text = fake_receive_text
+    mock_ws.accept = AsyncMock()
+    
+    # Inject app.state.task_store into the mocked websocket
+    mock_app = MagicMock()
+    mock_app.state.task_store = mock_store
+    mock_ws.app = mock_app
+
+    task = asyncio.create_task(transport.handle_connection("agent-1", mock_ws))
+    await asyncio.sleep(0.05)
+    
+    mock_store.update_status.assert_called_with("task-123", status="completed", output="Paris")
+    task.cancel()
+
+@pytest.mark.asyncio
+async def test_task_error_updates_task_store(mock_registry):
+    transport = WebSocketTransport(mock_registry)
+    mock_store = MagicMock()
+
+    call_count = 0
+    async def fake_receive_text():
+        nonlocal call_count
+        call_count += 1
+        if call_count == 1:
+            return '{"type": "task_error", "taskId": "task-456", "error": "Timeout"}'
+        await asyncio.sleep(999)
+
+    mock_ws = AsyncMock()
+    mock_ws.receive_text = fake_receive_text
+    mock_ws.accept = AsyncMock()
+    
+    mock_app = MagicMock()
+    mock_app.state.task_store = mock_store
+    mock_ws.app = mock_app
+
+    task = asyncio.create_task(transport.handle_connection("agent-1", mock_ws))
+    await asyncio.sleep(0.05)
+    
+    mock_store.update_status.assert_called_with("task-456", status="failed", error="Timeout")
+    task.cancel()
