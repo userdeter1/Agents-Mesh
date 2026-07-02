@@ -3,6 +3,7 @@ import json
 import uuid
 import logging
 import websockets
+import re
 from websockets.asyncio.client import ClientConnection
 from typing import Any
 from urllib.parse import urlparse, urlencode
@@ -86,6 +87,11 @@ class WebSocketClientTransport:
         
         # L'objet de réponse Agno contient généralement .content et potentiellement .tools ou .tool_calls
         content = getattr(response, "content", str(response))
+        if content and isinstance(content, str):
+            # Enlever les balises d'appel d'outils brutes (spécifique à certains modèles comme Groq via Agno)
+            content = re.sub(r"<function[^>]*>.*?</function>\s*", "", content, flags=re.DOTALL)
+            content = content.strip()
+
         tools = getattr(response, "tools", getattr(response, "tool_calls", None))
         
         formatted_tools = None
@@ -103,10 +109,17 @@ class WebSocketClientTransport:
                     func_obj = getattr(tool, "function", None)
                     func_name = getattr(func_obj, "name", None) if func_obj else None
                     
+                    tool_call_id = getattr(tool, "tool_call_id", getattr(tool, "toolCallId", getattr(tool, "id", None)))
+                    if not tool_call_id:
+                        tool_call_id = str(uuid.uuid4())
+                        
+                    tool_call_name = getattr(tool, "tool_name", getattr(tool, "toolCallName", func_name or getattr(tool, "name", "unknown_tool")))
+                    tool_content = getattr(tool, "content", getattr(tool, "result", ""))
+                    
                     tool_dict = {
-                        "toolCallId": getattr(tool, "toolCallId", getattr(tool, "id", str(uuid.uuid4()))),
-                        "toolCallName": getattr(tool, "toolCallName", func_name or getattr(tool, "name", "unknown_tool")),
-                        "content": getattr(tool, "content", getattr(tool, "result", ""))
+                        "toolCallId": tool_call_id,
+                        "toolCallName": tool_call_name,
+                        "content": tool_content
                     }
                 
                 formatted_tools.append(tool_dict)
