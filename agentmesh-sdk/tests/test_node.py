@@ -23,6 +23,19 @@ def test_websocket_url_construction():
     assert "name=Test+Agent" in url
 
 
+def test_websocket_url_with_capabilities():
+    node = MeshNode(
+        server_url="http://localhost:8000",
+        agent_id="test-agent",
+        name="Test Agent",
+        capabilities=["research", "fact_lookup"],
+    )
+    url = node.transport.ws_url
+    assert url.startswith("ws://localhost:8000/agents/test-agent/connect")
+    assert "name=Test+Agent" in url
+    assert "skills=research" in url
+    assert "skills=fact_lookup" in url
+
 @pytest.mark.asyncio
 async def test_connect_calls_transport():
     node = MeshNode(

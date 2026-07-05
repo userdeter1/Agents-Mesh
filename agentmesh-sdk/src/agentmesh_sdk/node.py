@@ -14,12 +14,14 @@ class MeshNode:
         server_url: str | None = None,
         heartbeat_interval: int | None = None,
         agent: "Any | None" = None,
+        capabilities: list[str] | None = None,
     ):
         self.agent_id = agent_id
         self.name = name
         self.server_url = server_url or settings.default_server_url
         self.heartbeat_interval = heartbeat_interval or settings.default_heartbeat_interval
         self.agent = agent
+        self.capabilities = capabilities or []
 
         # Le transport se charge de la reconnexion et de la boucle de heartbeat
         self.transport = WebSocketClientTransport(
@@ -28,6 +30,7 @@ class MeshNode:
             name=self.name,
             heartbeat_interval=self.heartbeat_interval,
             agent=self.agent,
+            capabilities=self.capabilities,
         )
 
     async def connect(self) -> None:
