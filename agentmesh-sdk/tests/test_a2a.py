@@ -1,5 +1,4 @@
 import pytest
-import httpx
 from unittest.mock import patch, AsyncMock, MagicMock
 from agentmesh_sdk.a2a import delegate_task
 
