@@ -20,6 +20,7 @@ dev = [
 ]
 examples = [
     "agno>=2.6.20",
+    "groq",
 ]
 
 [dependency-groups]
