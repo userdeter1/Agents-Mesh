@@ -50,7 +50,7 @@ Si vous préférez ne pas installer Python et `uv` localement, vous pouvez lance
 
 1. Démarrez le serveur en arrière-plan :
    ```bash
-   docker-compose up --build -d
+   AGENTMESH_CORS_ALLOWED_ORIGINS="http://localhost:3000,https://mon-dashboard-vercel.app" docker-compose up --build -d
    ```
 
 2. Vérifiez que le serveur fonctionne :
