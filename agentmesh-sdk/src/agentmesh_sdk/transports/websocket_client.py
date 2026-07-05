@@ -160,6 +160,24 @@ class WebSocketClientTransport:
                                 # Conformément aux consignes, on laisse le serveur timer-out
                                 # ou déclencher un RUN_ERROR si on choisit de ne rien envoyer, 
                                 # ou bien on choisit explicitement de ne rien envoyer ici.
+                    elif data.get("type") == "task" and self.agent is not None:
+                        task_id = data.get("taskId")
+                        task_input = data.get("input", "")
+                        try:
+                            # _run_agent renvoie (content, tools)
+                            response_text, _ = await self._run_agent(task_input)
+                            await websocket.send(json.dumps({
+                                "type": "task_result",
+                                "taskId": task_id,
+                                "output": response_text,
+                            }))
+                        except Exception as e:
+                            logger.error(f"Error processing task {task_id}: {e}")
+                            await websocket.send(json.dumps({
+                                "type": "task_error",
+                                "taskId": task_id,
+                                "error": str(e),
+                            }))
                 except json.JSONDecodeError:
                     logger.warning(f"Received non-JSON message: {message}")
         except Exception as e:
