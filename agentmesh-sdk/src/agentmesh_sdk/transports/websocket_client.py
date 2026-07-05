@@ -14,20 +14,28 @@ logger = logging.getLogger(__name__)
 
 class WebSocketClientTransport:
     def __init__(
-        self, server_url: str, agent_id: str, name: str, heartbeat_interval: int, agent: Any | None = None
+        self,
+        server_url: str,
+        agent_id: str,
+        name: str,
+        heartbeat_interval: int,
+        agent: Any | None = None,
+        capabilities: list[str] | None = None,
     ):
         self.server_url = server_url
         self.agent_id = agent_id
         self.name = name
         self.heartbeat_interval = heartbeat_interval
         self.agent = agent
+        self.capabilities = capabilities or []
 
         # Remplacement de http/https par ws/wss si besoin
         parsed = urlparse(server_url)
         scheme = "wss" if parsed.scheme == "https" else "ws"
 
         # Construction de l'URL finale avec query params
-        query = urlencode({"name": self.name})
+        # Use doseq=True to encode list elements as multiple keys (e.g. skills=research&skills=lookup)
+        query = urlencode({"name": self.name, "skills": self.capabilities}, doseq=True)
         base_ws_url = f"{scheme}://{parsed.netloc}{parsed.path}"
         self.ws_url = (
             f"{base_ws_url.rstrip('/')}/agents/{self.agent_id}/connect?{query}"
