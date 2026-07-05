@@ -2,6 +2,8 @@ import logging
 from typing import Any
 from agentmesh_sdk.transports.websocket_client import WebSocketClientTransport
 from agentmesh_sdk.config import settings
+from agentmesh_sdk.adapters.base import AgentAdapter
+from agentmesh_sdk.adapters.agno_adapter import AgnoAdapter
 
 logger = logging.getLogger("agentmesh.sdk")
 
@@ -15,6 +17,7 @@ class MeshNode:
         heartbeat_interval: int | None = None,
         agent: "Any | None" = None,
         capabilities: list[str] | None = None,
+        adapter: AgentAdapter | None = None,
     ):
         self.agent_id = agent_id
         self.name = name
@@ -22,6 +25,12 @@ class MeshNode:
         self.heartbeat_interval = heartbeat_interval or settings.default_heartbeat_interval
         self.agent = agent
         self.capabilities = capabilities or []
+        
+        # Résolution de l'adaptateur
+        self.adapter = adapter
+        if self.adapter is None and self.agent is not None:
+            # Fallback rétrocompatible vers Agno si non fourni
+            self.adapter = AgnoAdapter(self.agent)
 
         # Le transport se charge de la reconnexion et de la boucle de heartbeat
         self.transport = WebSocketClientTransport(
@@ -29,7 +38,7 @@ class MeshNode:
             agent_id=self.agent_id,
             name=self.name,
             heartbeat_interval=self.heartbeat_interval,
-            agent=self.agent,
+            adapter=self.adapter,
             capabilities=self.capabilities,
         )
 
