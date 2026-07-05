@@ -28,6 +28,7 @@ export default function AgentList({
   }, []);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     fetchAgents();
     const interval = setInterval(fetchAgents, 3_000);
     return () => clearInterval(interval);
