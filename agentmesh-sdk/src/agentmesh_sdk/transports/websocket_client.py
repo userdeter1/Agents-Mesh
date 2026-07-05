@@ -1,13 +1,11 @@
 import asyncio
 import json
-import uuid
 import logging
 import websockets
-import re
 from websockets.asyncio.client import ClientConnection
-from typing import Any
 from urllib.parse import urlparse, urlencode
 from agentmesh_sdk.transports.ag_ui_client import AgUIFormatter
+from agentmesh_sdk.adapters.base import AgentAdapter
 
 logger = logging.getLogger(__name__)
 
@@ -19,14 +17,14 @@ class WebSocketClientTransport:
         agent_id: str,
         name: str,
         heartbeat_interval: int,
-        agent: Any | None = None,
+        adapter: AgentAdapter | None = None,
         capabilities: list[str] | None = None,
     ):
         self.server_url = server_url
         self.agent_id = agent_id
         self.name = name
         self.heartbeat_interval = heartbeat_interval
-        self.agent = agent
+        self.adapter = adapter
         self.capabilities = capabilities or []
 
         # Remplacement de http/https par ws/wss si besoin
@@ -85,54 +83,24 @@ class WebSocketClientTransport:
                 break
 
     async def _run_agent(self, message: str) -> tuple[str, list | None]:
-        """Exécute l'agent (ex: Agno) dans un thread séparé s'il est synchrone."""
-        def run_sync():
-            # Support basique pour l'API Agno : agent.run(message)
-            return self.agent.run(message)
+        """Exécute l'agent via son adaptateur."""
+        if not self.adapter:
+            raise ValueError("No adapter provided for execution")
             
-        # Exécution dans un thread pour ne pas bloquer la boucle asynchrone
-        response = await asyncio.to_thread(run_sync)
+        result = await self.adapter.run(message)
         
-        # L'objet de réponse Agno contient généralement .content et potentiellement .tools ou .tool_calls
-        content = getattr(response, "content", str(response))
-        if content and isinstance(content, str):
-            # Enlever les balises d'appel d'outils brutes (spécifique à certains modèles comme Groq via Agno)
-            content = re.sub(r"<function[^>]*>.*?</function>\s*", "", content, flags=re.DOTALL)
-            content = content.strip()
-
-        tools = getattr(response, "tools", getattr(response, "tool_calls", None))
-        
+        # Format the tools for AgUI
         formatted_tools = None
-        if tools:
+        if result.tools:
             formatted_tools = []
-            for tool in tools:
-                if isinstance(tool, dict):
-                    tool_dict = {
-                        "toolCallId": tool.get("tool_call_id") or tool.get("id") or str(uuid.uuid4()),
-                        "toolCallName": tool.get("tool_name") or (tool.get("function") or {}).get("name") or tool.get("name", "unknown_tool"),
-                        "content": tool.get("content") or tool.get("result", "")
-                    }
-                else:
-                    # Repli pour format objet (versions futures ou autres frameworks)
-                    func_obj = getattr(tool, "function", None)
-                    func_name = getattr(func_obj, "name", None) if func_obj else None
-                    
-                    tool_call_id = getattr(tool, "tool_call_id", getattr(tool, "toolCallId", getattr(tool, "id", None)))
-                    if not tool_call_id:
-                        tool_call_id = str(uuid.uuid4())
-                        
-                    tool_call_name = getattr(tool, "tool_name", getattr(tool, "toolCallName", func_name or getattr(tool, "name", "unknown_tool")))
-                    tool_content = getattr(tool, "content", getattr(tool, "result", ""))
-                    
-                    tool_dict = {
-                        "toolCallId": tool_call_id,
-                        "toolCallName": tool_call_name,
-                        "content": tool_content
-                    }
+            for tool in result.tools:
+                formatted_tools.append({
+                    "toolCallId": tool.tool_call_id,
+                    "toolCallName": tool.tool_call_name,
+                    "content": tool.content
+                })
                 
-                formatted_tools.append(tool_dict)
-                
-        return content, formatted_tools
+        return result.content, formatted_tools
 
     async def _receive_loop(self, websocket: ClientConnection) -> None:
         """Écoute les messages entrants (ex: chat depuis le serveur)."""
@@ -143,7 +111,7 @@ class WebSocketClientTransport:
                     if data.get("type") == "chat":
                         content = data.get("content", "")
                         logger.info(f"Received chat message: {content}")
-                        if self.agent is not None:
+                        if self.adapter is not None:
                             try:
                                 response_text, tools_used = await self._run_agent(content)
                                 events = AgUIFormatter.format_response(text=response_text, tools_used=tools_used)
@@ -158,9 +126,8 @@ class WebSocketClientTransport:
                                 # for event in events:
                                 #     await websocket.send(json.dumps(event))
                                 # Conformément aux consignes, on laisse le serveur timer-out
-                                # ou déclencher un RUN_ERROR si on choisit de ne rien envoyer, 
                                 # ou bien on choisit explicitement de ne rien envoyer ici.
-                    elif data.get("type") == "task" and self.agent is not None:
+                    elif data.get("type") == "task" and self.adapter is not None:
                         task_id = data.get("taskId")
                         task_input = data.get("input", "")
                         try:
