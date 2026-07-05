@@ -114,8 +114,60 @@ async def test_node_agent_dict_tools(mock_websocket):
     assert tool_starts[0]["toolCallName"] == "get_current_time"
     assert tool_results[0]["content"] == ""  # Pas de content
     
-    # Vérifie les valeurs extraites du deuxième outil
-    # l'ID doit avoir été généré avec uuid4, donc pas vérifiable exactement, mais il doit exister
     assert "toolCallId" in tool_starts[1]
     assert tool_starts[1]["toolCallName"] == "another_tool"
     assert tool_results[1]["content"] == "tool_result"
+
+@pytest.fixture
+def mock_websocket_task():
+    ws = AsyncMock()
+    ws.__aiter__.return_value = [json.dumps({"type": "task", "taskId": "t123", "input": "Fais cette tâche"})]
+    return ws
+
+@pytest.mark.asyncio
+async def test_node_receives_task(mock_websocket_task):
+    mock_agent = MagicMock()
+    mock_response = MagicMock()
+    mock_response.content = "Tâche terminée"
+    mock_response.tools = None
+    mock_agent.run.return_value = mock_response
+    
+    node = MeshNode(agent_id="test_task", name="Test Task", agent=mock_agent)
+    
+    await node.transport._receive_loop(mock_websocket_task)
+    
+    mock_agent.run.assert_called_once_with("Fais cette tâche")
+    
+    mock_websocket_task.send.assert_called_once()
+    sent_msg = json.loads(mock_websocket_task.send.call_args[0][0])
+    assert sent_msg["type"] == "task_result"
+    assert sent_msg["taskId"] == "t123"
+    assert sent_msg["output"] == "Tâche terminée"
+
+@pytest.mark.asyncio
+async def test_node_receives_task_agent_error(mock_websocket_task, caplog):
+    mock_agent = MagicMock()
+    mock_agent.run.side_effect = Exception("Erreur pendant la tâche")
+    
+    node = MeshNode(agent_id="test_task_err", name="Test Task Err", agent=mock_agent)
+    
+    await node.transport._receive_loop(mock_websocket_task)
+    
+    mock_agent.run.assert_called_once_with("Fais cette tâche")
+    
+    mock_websocket_task.send.assert_called_once()
+    sent_msg = json.loads(mock_websocket_task.send.call_args[0][0])
+    assert sent_msg["type"] == "task_error"
+    assert sent_msg["taskId"] == "t123"
+    assert sent_msg["error"] == "Erreur pendant la tâche"
+    assert "Error processing task t123" in caplog.text
+
+@pytest.mark.asyncio
+async def test_node_receives_task_without_agent(mock_websocket_task, caplog):
+    caplog.set_level(logging.INFO)
+    node = MeshNode(agent_id="test_no_agent", name="Test No Agent")
+    
+    await node.transport._receive_loop(mock_websocket_task)
+    
+    mock_websocket_task.send.assert_not_called()
+    # It might just silently ignore or log debug, here we just verify it doesn't crash or send anything
