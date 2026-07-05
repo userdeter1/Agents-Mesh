@@ -1,7 +1,7 @@
 import asyncio
 import logging
 import json
-from agentmesh_server.db.session import SessionLocal
+from agentmesh_server.db import session as db_session
 from agentmesh_server.registry.service import AgentRegistry
 
 logger = logging.getLogger("agentmesh.heartbeat")
@@ -21,7 +21,7 @@ async def heartbeat_checker_task():
             await asyncio.sleep(10)
 
             # Utilise une session courte juste pour la vérification
-            with SessionLocal() as db:
+            with db_session.SessionLocal() as db:
                 registry = AgentRegistry(db)
                 agents = registry.list_agents()
 
