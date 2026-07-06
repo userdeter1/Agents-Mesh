@@ -22,6 +22,7 @@ async def main():
         name="Agent Chercheur",
         agent=agent,
         capabilities=["research", "fact_lookup"],
+        status="shared",
     )
     print("Démarrage de l'Agent Chercheur. En attente de tâches...")
     await node.connect()

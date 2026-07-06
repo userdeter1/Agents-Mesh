@@ -164,6 +164,12 @@ To optimize resources and ensure privacy, each agent has a dynamic lifecycle and
 
 The dashboard provides a monitoring interface for your fleet and allows direct interaction with connected agents.
 
+### Dashboard Overview
+![Dashboard Screenshot](assets/dashboard.png)
+
+### Chat & Functionality
+![Fonctionnement Screenshot](assets/fonctionnement.png)
+
 ```bash
 # 1. Navigate to the directory
 cd agentmesh-dashboard
