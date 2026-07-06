@@ -128,4 +128,5 @@ async def test_task_error_updates_task_store(mock_registry):
     await asyncio.sleep(0.05)
     
     mock_store.update_status.assert_called_with("task-456", status="failed", error="Timeout")
+    mock_registry.record_activity.assert_called_with("agent-1")
     task.cancel()

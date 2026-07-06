@@ -78,10 +78,12 @@ class WebSocketTransport(AgentTransport):
                                 task_store.update_status(task_id, status="completed", output=message.get("output"))
                             elif msg_type == "task_error":
                                 task_store.update_status(task_id, status="failed", error=message.get("error"))
+                        self.registry.record_activity(agent_id)
                     else:
                         # Contrat attendu : les messages non-heartbeat doivent
                         # être des événements AG-UI bruts (dict JSON).
                         await self._response_queues[agent_id].put(message)
+                        self.registry.record_activity(agent_id)
                 except json.JSONDecodeError:
                     logger.warning(
                         f"Invalid JSON received from agent {agent_id}: {data}"
@@ -117,5 +119,6 @@ class WebSocketTransport(AgentTransport):
         if agent_id in self.active_connections:
             websocket = self.get_connection(agent_id)
             await websocket.send_text(json.dumps(message))
+            self.registry.record_activity(agent_id)
         else:
             raise ValueError(f"Agent {agent_id} is not connected via WebSocket")

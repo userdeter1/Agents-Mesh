@@ -1,6 +1,7 @@
 import asyncio
 import logging
 import json
+from datetime import datetime, timezone
 from agentmesh_server.db import session as db_session
 from agentmesh_server.registry.service import AgentRegistry
 
@@ -46,6 +47,19 @@ async def heartbeat_checker_task():
                     elif is_online and was_offline:
                         # L'agent est revenu en ligne (optionnel de logger, mais on nettoie le cache)
                         offline_agents_cache.remove(agent.id)
+
+                    # Gestion du passage en mode sleep (inactivité de + de 60 secondes)
+                    # Note: Les agents effectuant une longue tâche A2A (> 60s) sans
+                    # envoyer de message intermédiaire passeront temporairement en mode "sleep".
+                    # Cette limite est acceptée pour le MVP car les tâches A2A sont généralement courtes.
+                    if is_online and agent.status == "private" and agent.last_activity_at:
+                        now = datetime.now(timezone.utc)
+                        activity_time = agent.last_activity_at
+                        if activity_time.tzinfo is None:
+                            activity_time = activity_time.replace(tzinfo=timezone.utc)
+                        if (now - activity_time).total_seconds() > 60:
+                            registry.update_status(agent.id, "sleep")
+                            logger.info(f"Agent {agent.id} went to sleep due to inactivity")
 
         except asyncio.CancelledError:
             break

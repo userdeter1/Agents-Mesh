@@ -22,6 +22,8 @@ def get_agent_card(agent_id: str, db: Session = Depends(get_db)):
     agent = registry.get_agent(agent_id)
     if not agent:
         raise HTTPException(status_code=404, detail="Agent not found")
+    if agent.status == "private":
+        raise HTTPException(status_code=404, detail="Agent not found")
     if not agent.is_online:
         raise HTTPException(status_code=404, detail="Agent disconnected")
 
@@ -40,6 +42,8 @@ async def create_task(agent_id: str, req: TaskCreateRequest, request: Request, d
     registry = AgentRegistry(db)
     agent = registry.get_agent(agent_id)
     if not agent:
+        raise HTTPException(status_code=404, detail="Agent not found")
+    if agent.status == "private":
         raise HTTPException(status_code=404, detail="Agent not found")
         
     transports = getattr(request.app.state, "transports", {})
