@@ -1,7 +1,6 @@
 import os
 import asyncio
 from dotenv import load_dotenv
-
 from agno.agent import Agent
 from agno.models.groq import Groq
 from agentmesh_sdk import MeshNode
@@ -42,7 +41,15 @@ async def ask_researcher(question: str) -> str:
 
 # Encapsulation synchrone de l'outil pour Agno (qui attend souvent des fonctions synchrones par défaut)
 def ask_researcher_sync(question: str) -> str:
-    """Demande au chercheur (version synchrone pour Agno)."""
+    """
+    Outil utilisé par le Manager pour déléguer une question complexe à l'Agent Chercheur.
+    
+    Args:
+        question (str): La question ou la recherche à déléguer.
+        
+    Returns:
+        str: La réponse de l'Agent Chercheur.
+    """
     return asyncio.run(ask_researcher(question))
 
 async def main():
