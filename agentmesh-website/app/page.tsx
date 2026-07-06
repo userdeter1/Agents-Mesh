@@ -2,7 +2,7 @@ export default function Home() {
   return (
     <div className="flex flex-col items-center">
       {/* Hero Section */}
-      <section className="relative w-full overflow-hidden pb-20 pt-32 sm:pt-40 lg:pt-48">
+      <section className="relative w-full overflow-hidden pb-20 pt-16 sm:pt-20 lg:pt-24">
         <div className="absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-brand-900/40 via-surface-950 to-surface-950"></div>
         
         {/* Animated background blobs */}
@@ -67,32 +67,6 @@ export default function Home() {
         </div>
       </section>
 
-      {/* How it Works Section */}
-      <section className="w-full py-24 bg-surface-900/50">
-        <div className="container mx-auto px-4 text-center">
-          <h2 className="text-3xl font-bold tracking-tight text-surface-50 sm:text-4xl mb-12">How it works in 3 simple steps</h2>
-          
-          <div className="grid gap-8 md:grid-cols-3 max-w-5xl mx-auto">
-            <div className="glass p-8 rounded-2xl relative">
-              <div className="absolute -top-5 left-1/2 -translate-x-1/2 h-10 w-10 rounded-full bg-brand-500 text-white font-bold flex items-center justify-center border-4 border-surface-950">1</div>
-              <h3 className="mt-4 text-xl font-bold text-surface-100 mb-2">Wrap</h3>
-              <p className="text-surface-400 text-sm">Use our simple adapter to wrap your existing Agno or LangChain agents.</p>
-            </div>
-            
-            <div className="glass p-8 rounded-2xl relative">
-              <div className="absolute -top-5 left-1/2 -translate-x-1/2 h-10 w-10 rounded-full bg-brand-500 text-white font-bold flex items-center justify-center border-4 border-surface-950">2</div>
-              <h3 className="mt-4 text-xl font-bold text-surface-100 mb-2">Connect</h3>
-              <p className="text-surface-400 text-sm">Your agents automatically dial into the AgentMesh WebSocket server.</p>
-            </div>
-            
-            <div className="glass p-8 rounded-2xl relative">
-              <div className="absolute -top-5 left-1/2 -translate-x-1/2 h-10 w-10 rounded-full bg-brand-500 text-white font-bold flex items-center justify-center border-4 border-surface-950">3</div>
-              <h3 className="mt-4 text-xl font-bold text-surface-100 mb-2">Observe</h3>
-              <p className="text-surface-400 text-sm">Open the Dashboard and start interacting with your entire fleet instantly.</p>
-            </div>
-          </div>
-        </div>
-      </section>
 
       {/* Features Section */}
       <section id="features" className="w-full py-24 bg-surface-950 relative">
