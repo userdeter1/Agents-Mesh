@@ -89,7 +89,7 @@ cd agentmesh-dashboard && npm install && npm run dev
 cd agentmesh-website && npm install && npm run dev
 ```
 
-> 🐳 **Pro Tip:** You can skip manual startup and launch the Server, Dashboard, and Website all at once using Docker: `docker-compose up -d --build`
+> **Pro Tip:** You can skip manual startup and launch the Server, Dashboard, and Website all at once using Docker: `docker-compose up -d --build`
 
 ---
 
