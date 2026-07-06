@@ -13,9 +13,11 @@ export async function checkHealth(): Promise<boolean> {
 export interface Agent {
   id: string;
   name: string;
+  description?: string;
   status: "private" | "shared" | "sleep";
   connected_at: string;
   last_heartbeat_at: string;
+  last_activity_at?: string;
   is_online: boolean;
 }
 

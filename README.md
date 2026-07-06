@@ -1,64 +1,225 @@
-# AgentMesh
+<div align="center">
+  <img src="assets/logo.png" alt="AgentMesh Logo" width="120" />
+  <h1>AgentMesh</h1>
+  <p><strong>The Self-Hosted AI Agent Fleet Manager</strong></p>
 
-AgentMesh est un gestionnaire de flotte d'agents IA auto-hébergé.
+  <!-- Badges -->
+  <p>
+    <a href="https://python.org"><img src="https://img.shields.io/badge/Python-3.10+-blue.svg?style=flat-square&logo=python&logoColor=white" alt="Python Version"></a>
+    <a href="https://fastapi.tiangolo.com"><img src="https://img.shields.io/badge/FastAPI-005571?style=flat-square&logo=fastapi" alt="FastAPI"></a>
+    <a href="https://nextjs.org/"><img src="https://img.shields.io/badge/Next.js-black?style=flat-square&logo=next.js&logoColor=white" alt="Next.js"></a>
+    <a href="#"><img src="https://img.shields.io/badge/License-MIT-green.svg?style=flat-square" alt="License"></a>
+  </p>
 
-## Démarrage rapide
+  <p>
+    <em>A powerful, framework-agnostic hub to orchestrate, monitor, and interact with multiple AI agents in real-time.</em>
+  </p>
+</div>
 
-1. Configuration de l'environnement :
+<hr />
+
+## Table of Contents
+
+- [Features](#features)
+- [Quickstart](#quickstart)
+- [Supported Frameworks](#supported-frameworks)
+- [Agent States](#agent-states)
+- [Configuration (Environment Variables)](#configuration-environment-variables)
+- [Dashboard (User Interface)](#dashboard-user-interface)
+- [Docker Deployment](#docker-deployment)
+- [Architecture](#architecture)
+- [Testing & Development](#testing--development)
+- [Contributing](#contributing)
+
+---
+
+## Features
+
+- **Framework Agnostic:** Compatible with Agno, LangChain, LangGraph, CrewAI, and AutoGen.
+- **Real-Time:** Response streaming and tool calls dispatch via WebSockets.
+- **Agent-to-Agent (A2A):** Built-in discovery registry and task delegation.
+- **Elegant Dashboard:** Interactive administration and chat interface built with Next.js.
+- **Self-Hosted & Private:** Keep full control over your data and infrastructure.
+
+---
+
+## Quickstart
+
+### Prerequisites
+- **Python 3.10+**
+- **[uv](https://github.com/astral-sh/uv)** (Recommended package manager)
+- **Node.js 18+** (for the dashboard)
+
+### 1. Installation
+
+Clone the repository and install the main dependencies:
+```bash
+uv sync
+```
+
+### 2. Start the Server
+
+The server centralizes WebSocket connections and exposes the frontend API:
+```bash
+uv run uvicorn agentmesh_server.main:app --reload
+```
+
+### 3. Start Agents (Demo)
+
+In new terminals, start the example agents to register them with the central server:
+```bash
+# Main agent
+uv run python examples/simple_agent.py
+
+# Second agent (to observe A2A discovery and routing)
+uv run python examples/second_agent.py
+```
+
+---
+
+## Supported Frameworks
+
+AgentMesh natively integrates with major market frameworks through an extensible adapter system. To enable a framework, install the corresponding extension (`extra`):
+
+| Framework | Installation Command | Notes |
+|-----------|-------------------------|-------|
+| **Agno** | `uv sync --extra agno` | Full support. |
+| **LangChain** | `uv sync --extra langchain` | Full support. |
+| **LangGraph** | `uv sync --extra langgraph` | Full support. |
+| **CrewAI** | `uv sync --extra crewai` | *Note: Real-time tool calls forwarding is not yet supported.* |
+| **AutoGen** | `uv sync --extra autogen` | Full support. |
+
+### Integration Example
+
+```python
+import asyncio
+from agentmesh_sdk import MeshNode
+from agentmesh_sdk.adapters.agno_adapter import AgnoAdapter
+from agno.agent import Agent
+
+async def main():
+    # 1. Define your business agent
+    my_agent = Agent(name="Assistant", description="A smart agent")
+
+    # 2. Wrap it in the adapter
+    adapter = AgnoAdapter(my_agent)
+
+    # 3. Connect to the AgentMesh network
+    node = MeshNode(
+        agent_id="my-agent-1",
+        name="Assistant",
+        agent=my_agent,
+        adapter=adapter,
+    )
+    await node.connect()
+
+if __name__ == "__main__":
+    asyncio.run(main())
+```
+
+---
+
+## Agent States
+
+To optimize resources and ensure privacy, each agent has a dynamic lifecycle and status:
+
+- **`shared`**: The agent is public and available to receive tasks via A2A discovery. *(Note: simultaneous conversation with multiple clients for a single `shared` agent is under development).*
+- **`private`**: The agent is connected to the server for individual use but hidden from the A2A registry (endpoints `/agents/{id}/card` and `/agents/{id}/tasks` return a 404 error).
+- **`sleep`**: The agent automatically goes into sleep mode after 60 seconds of inactivity to save computational resources.
+
+---
+
+## Configuration (Environment Variables)
+
+| Variable | Component | Default Value | Description |
+|---|---|---|---|
+| `AGENTMESH_DATABASE_URL` | Server | `sqlite:///./agentmesh.db` | Database connection URL (SQLite by default). |
+| `AGENTMESH_CORS_ALLOWED_ORIGINS`| Server | `http://localhost:3000` | Allowed origins (CORS) for API access. |
+| `AGENTMESH_DEFAULT_SERVER_URL` | SDK | `ws://localhost:8000` | Default URL for agent WebSocket connections. |
+| `AGENTMESH_DEFAULT_HEARTBEAT_INTERVAL` | SDK | `10` | Frequency (in seconds) of connection keep-alive pings (heartbeats). |
+| `GROQ_API_KEY` | Examples | *None* | Groq API key required to run scripts in the `examples/` folder. |
+| `NEXT_PUBLIC_AGENTMESH_SERVER_URL` | Dashboard | `http://localhost:8000` | Server API URL for the web client. |
+
+> **Note:** You can copy the `.env.example` file to `.env` to easily set up your local configuration.
+
+---
+
+## Dashboard (User Interface)
+
+The dashboard provides a monitoring interface for your fleet and allows direct interaction with connected agents.
+
+```bash
+# 1. Navigate to the directory
+cd agentmesh-dashboard
+
+# 2. Install dependencies
+npm install
+
+# 3. Run in development mode
+npm run dev
+```
+Then access the interface at [http://localhost:3000](http://localhost:3000).
+
+---
+
+## Docker Deployment
+
+For simplified and isolated deployment in production or testing environments:
+
+1. Start the containers in the background:
    ```bash
-   uv sync
+   AGENTMESH_CORS_ALLOWED_ORIGINS="http://localhost:3000,https://your-domain.com" docker-compose up --build -d
    ```
-
-2. Démarrage du serveur :
-   ```bash
-   uv run uvicorn agentmesh_server.main:app --reload
-   ```
-
-3. Lancement d'un agent de démonstration :
-   ```bash
-   uv run python examples/simple_agent.py
-   ```
-
-4. Lancement d'un second agent en parallèle (pour observer le comportement multi-agents du registre) :
-   ```bash
-   uv run python examples/second_agent.py
-   ```
-
-## Lancer le dashboard
-
-1. Démarrer le serveur (voir section précédente)
-2. Dans un nouveau terminal :
-   ```bash
-   cd agentmesh-dashboard
-   npm install
-   npm run dev
-   ```
-3. Ouvrir http://localhost:5173 dans le navigateur
-4. Connecter un ou plusieurs agents (voir `examples/`) pour les voir apparaître dans le dashboard
-
-## Fonctionnement global
-
-Une fois le serveur, le dashboard et au moins un agent (par exemple `examples/chat_agent.py`) démarrés :
-- Le serveur sert de point de relais (hub) en gérant les connexions WebSocket des agents et l'API pour le frontend.
-- Les agents s'enregistrent automatiquement auprès du serveur dès leur lancement.
-- Le dashboard affiche la liste en temps réel des agents connectés.
-- Vous pouvez sélectionner un agent dans la liste et initier une conversation directement via l'interface du dashboard. Le streaming des réponses fonctionnera de façon transparente.
-
-## Lancer avec Docker
-
-Si vous préférez ne pas installer Python et `uv` localement, vous pouvez lancer le serveur avec Docker :
-
-1. Démarrez le serveur en arrière-plan :
-   ```bash
-   AGENTMESH_CORS_ALLOWED_ORIGINS="http://localhost:3000,https://mon-dashboard-vercel.app" docker-compose up --build -d
-   ```
-
-2. Vérifiez que le serveur fonctionne :
+2. Check the server health via the REST API:
    ```bash
    curl http://localhost:8000/agents
    ```
 
-3. (Optionnel) Lancez un agent local pour s'y connecter :
-   ```bash
-   uv run python examples/simple_agent.py
-   ```
+---
+
+## Architecture
+
+AgentMesh relies on an event-driven architecture via WebSockets, allowing smooth, low-latency bidirectional communication.
+
+```mermaid
+graph TD
+    Client[Dashboard Next.js] <-->|REST / WebSocket| Server[FastAPI Server]
+    Server <-->|SQLite| DB[(Registry & TaskStore)]
+    
+    subgraph "Agent Fleet (SDKs)"
+        Agent1[Agno Agent] <-->|WebSocket A2A| Server
+        Agent2[LangChain Agent] <-->|WebSocket A2A| Server
+        Agent3[CrewAI Agent] <-->|WebSocket A2A| Server
+    end
+```
+
+---
+
+## Testing & Development
+
+To run the unit test suite and static code analysis (linter):
+
+```bash
+# Set up the complete environment
+uv sync --all-packages --extra dev
+
+# Run the test suite
+uv run pytest agentmesh-server/tests agentmesh-sdk/tests
+
+# Check code quality (Linter)
+uv run --with ruff ruff check agentmesh-server/src agentmesh-sdk/src
+```
+> **Tip:** Adapter tests use mocks, making it unnecessary to install heavy third-party dependencies locally (e.g., LangChain, CrewAI).
+
+---
+
+## Contributing
+
+Contributions are highly appreciated! To learn more about project standards, check out our [Contributing Guide](./CONTRIBUTING.md).
+
+**Database schema evolution:** AgentMesh does not yet use an automatic migration tool like Alembic. Any modification to `db/models.py` requires manual database updates via `sqlite3` (e.g., `ALTER TABLE...`).
+
+<br>
+<p align="center">
+  <em>Designed for next-generation multi-agent architectures.</em>
+</p>

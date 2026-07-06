@@ -18,6 +18,7 @@ class MeshNode:
         agent: "Any | None" = None,
         capabilities: list[str] | None = None,
         adapter: AgentAdapter | None = None,
+        status: str = "private",
     ):
         self.agent_id = agent_id
         self.name = name
@@ -25,6 +26,7 @@ class MeshNode:
         self.heartbeat_interval = heartbeat_interval or settings.default_heartbeat_interval
         self.agent = agent
         self.capabilities = capabilities or []
+        self.status = status
         
         # Résolution de l'adaptateur
         self.adapter = adapter
@@ -40,6 +42,7 @@ class MeshNode:
             heartbeat_interval=self.heartbeat_interval,
             adapter=self.adapter,
             capabilities=self.capabilities,
+            status=self.status,
         )
 
     async def connect(self) -> None:

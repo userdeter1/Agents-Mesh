@@ -9,6 +9,7 @@ def test_get_agent_card_success(monkeypatch):
         name = "Agent Chercheur"
         description = "Répond à des questions factuelles simples"
         skills = "research,fact_lookup"
+        status = "shared"
         is_online = True
 
     class MockRegistry:
@@ -38,6 +39,7 @@ def test_get_agent_card_empty_skills(monkeypatch):
         name = "Agent No Skills"
         description = "Has no skills"
         skills = ""
+        status = "shared"
         is_online = True
 
     class MockRegistry:
@@ -79,6 +81,7 @@ def test_get_agent_card_offline(monkeypatch):
         name = "Agent Offline"
         description = ""
         skills = ""
+        status = "shared"
         is_online = False
 
     class MockRegistry:
@@ -100,6 +103,7 @@ def test_create_and_get_task_success(monkeypatch):
         name = "Target"
         description = ""
         skills = ""
+        status = "shared"
         is_online = True
 
     class MockRegistry:
@@ -158,6 +162,7 @@ def test_create_task_agent_not_found(monkeypatch):
 def test_create_task_agent_offline(monkeypatch):
     class MockAgent:
         id = "agent-offline"
+        status = "shared"
         is_online = False
     class MockRegistry:
         def __init__(self, db): pass
@@ -174,6 +179,7 @@ def test_create_task_agent_offline(monkeypatch):
 def test_create_task_agent_no_ws_transport(monkeypatch):
     class MockAgent:
         id = "agent-no-ws"
+        status = "shared"
         is_online = True
     class MockRegistry:
         def __init__(self, db): pass
@@ -193,3 +199,39 @@ def test_get_task_not_found():
     response = client.get("/agents/agent-1/tasks/non-existent-task-id")
     assert response.status_code == 404
     assert response.json()["detail"] == "Task not found"
+
+def test_get_agent_card_private(monkeypatch):
+    class MockAgent:
+        id = "agent-private"
+        name = "Private Agent"
+        description = ""
+        skills = ""
+        status = "private"
+        is_online = True
+
+    class MockRegistry:
+        def __init__(self, db): pass
+        def get_agent(self, agent_id): return MockAgent()
+
+    monkeypatch.setattr("agentmesh_server.api.a2a.AgentRegistry", MockRegistry)
+
+    response = client.get("/agents/agent-private/card")
+    assert response.status_code == 404
+    assert response.json()["detail"] == "Agent not found"
+
+def test_create_task_private_agent(monkeypatch):
+    class MockAgent:
+        id = "agent-private"
+        status = "private"
+        is_online = True
+    class MockRegistry:
+        def __init__(self, db): pass
+        def get_agent(self, agent_id): return MockAgent()
+    monkeypatch.setattr("agentmesh_server.api.a2a.AgentRegistry", MockRegistry)
+
+    response = client.post(
+        "/agents/agent-private/tasks",
+        json={"fromAgentId": "agent-source", "input": "Hello"}
+    )
+    assert response.status_code == 404
+    assert response.json()["detail"] == "Agent not found"

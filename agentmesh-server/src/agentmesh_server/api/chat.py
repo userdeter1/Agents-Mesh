@@ -43,11 +43,11 @@ async def chat_with_agent(agent_id: str, run_input: RunAgentInput, request: Requ
         queue = ws_transport.get_response_queue(a_id)
         while True:
             try:
-                # Timeout de 30s : si l'agent ne répond pas du tout (ou met trop de temps),
-                # on arrête d'attendre pour éviter de bloquer indéfiniment la route.
-                message = await asyncio.wait_for(queue.get(), timeout=30.0)
+                # Timeout de 120s : certains LLMs (Groq, OpenAI, etc.) peuvent
+                # mettre du temps à répondre selon la charge et la complexité.
+                message = await asyncio.wait_for(queue.get(), timeout=120.0)
             except asyncio.TimeoutError:
-                raise RuntimeError("L'agent n'a pas répondu dans le délai imparti (30s).")
+                raise RuntimeError("L'agent n'a pas répondu dans le délai imparti (120s).")
                 
             if message is None or message.get("type") == "chat_finished":
                 # Sentinel : l'agent a raccroché ou a signalé la fin, fin du stream

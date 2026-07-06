@@ -19,6 +19,7 @@ class WebSocketClientTransport:
         heartbeat_interval: int,
         adapter: AgentAdapter | None = None,
         capabilities: list[str] | None = None,
+        status: str = "private",
     ):
         self.server_url = server_url
         self.agent_id = agent_id
@@ -26,6 +27,7 @@ class WebSocketClientTransport:
         self.heartbeat_interval = heartbeat_interval
         self.adapter = adapter
         self.capabilities = capabilities or []
+        self.status = status
 
         # Remplacement de http/https par ws/wss si besoin
         parsed = urlparse(server_url)
@@ -33,7 +35,8 @@ class WebSocketClientTransport:
 
         # Construction de l'URL finale avec query params
         # Use doseq=True to encode list elements as multiple keys (e.g. skills=research&skills=lookup)
-        query = urlencode({"name": self.name, "skills": self.capabilities}, doseq=True)
+        query_params = {"name": self.name, "status": self.status, "skills": self.capabilities}
+        query = urlencode(query_params, doseq=True)
         base_ws_url = f"{scheme}://{parsed.netloc}{parsed.path}"
         self.ws_url = (
             f"{base_ws_url.rstrip('/')}/agents/{self.agent_id}/connect?{query}"

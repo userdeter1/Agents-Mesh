@@ -13,11 +13,28 @@ from agentmesh_server.registry.heartbeat import heartbeat_checker_task
 from agentmesh_server.a2a.task_store import TaskStore
 from agentmesh_server.config import settings
 
+import logging
+from sqlalchemy import inspect
+
+logger = logging.getLogger("agentmesh.main")
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     app.state.task_store = TaskStore()
     # Initialisation de la base de données
     Base.metadata.create_all(bind=db_session.engine)
+
+    # Vérification du schéma (Option B : warning explicite)
+    inspector = inspect(db_session.engine)
+    if "agents" in inspector.get_table_names():
+        columns = [col["name"] for col in inspector.get_columns("agents")]
+        expected_columns = Base.metadata.tables["agents"].columns.keys()
+        missing = set(expected_columns) - set(columns)
+        if missing:
+            logger.warning(
+                f"SCHÉMA INCOMPLET : La table 'agents' manque les colonnes suivantes : {missing}. "
+                "Veuillez supprimer agentmesh.db ou ajouter les colonnes manuellement."
+            )
 
     # Démarrage de la tâche de vérification du heartbeat
     task = asyncio.create_task(heartbeat_checker_task())
