@@ -26,7 +26,7 @@ export default function RootLayout({
                 <a href="/#frameworks" className="text-surface-300 transition-colors hover:text-surface-50">Frameworks</a>
                 <a href="/docs" className="text-surface-300 transition-colors hover:text-surface-50">Documentation</a>
                 <a
-                  href="https://github.com"
+                  href="https://github.com/userdeter1/Agents-Mesh"
                   target="_blank"
                   rel="noreferrer"
                   className="rounded-full bg-surface-800 px-4 py-2 text-surface-50 transition-colors hover:bg-surface-700 border border-surface-700/50"
