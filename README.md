@@ -64,16 +64,32 @@ The server centralizes WebSocket connections and exposes the frontend API:
 uv run uvicorn agentmesh_server.main:app --reload
 ```
 
-### 3. Start Agents (Demo)
+### 3. Connect Your First Agent
 
-In new terminals, start the example agents to register them with the central server:
+To add your own agent to the Mesh, simply write a standard Python script with your favorite framework, wrap it with our `MeshNode` SDK, and execute it:
+
 ```bash
-# Main agent
-uv run python examples/simple_agent.py
-
-# Second agent (to observe A2A discovery and routing)
-uv run python examples/second_agent.py
+uv run python my_custom_agent.py
 ```
+*(See the [Integration Example](#integration-example) below for the Python code).*
+
+**Test with Demos:** If you don't have an agent ready, you can start our built-in examples in a new terminal:
+```bash
+uv run python examples/simple_agent.py
+```
+
+### 4. Launch the Interfaces
+
+To monitor and chat with your connected fleet, start the Next.js frontend applications:
+```bash
+# 1. Dashboard (http://localhost:3000)
+cd agentmesh-dashboard && npm install && npm run dev
+
+# 2. Documentation Website (http://localhost:3001)
+cd agentmesh-website && npm install && npm run dev
+```
+
+> 🐳 **Pro Tip:** You can skip manual startup and launch the Server, Dashboard, and Website all at once using Docker: `docker-compose up -d --build`
 
 ---
 
