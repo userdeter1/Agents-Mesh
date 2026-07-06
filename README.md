@@ -35,11 +35,11 @@
 
 ## Features
 
-- **Framework Agnostic:** Compatible with Agno, LangChain, LangGraph, CrewAI, and AutoGen.
-- **Real-Time:** Response streaming and tool calls dispatch via WebSockets.
-- **Agent-to-Agent (A2A):** Built-in discovery registry and task delegation.
-- **Elegant Dashboard:** Interactive administration and chat interface built with Next.js.
-- **Self-Hosted & Private:** Keep full control over your data and infrastructure.
+- **Framework Agnostic:** Compatible with major frameworks: Agno, LangChain, LangGraph, CrewAI, and AutoGen via an elegant adapter system.
+- **Real-Time WebSockets:** Low-latency bidirectional communication. Response streaming and tool calls dispatch instantly to the UI.
+- **Agent-to-Agent (A2A):** Built-in discovery registry and task delegation. Let your agents collaborate securely within the Mesh.
+- **AGUI (Agentic GUI):** Go beyond text chats. Agents can generate and stream rich interactive UI components directly to the user interface in real-time.
+- **Self-Hosted & Private:** Run the server and the UI entirely on your infrastructure. Keep complete control over your agents' code, data, and logs without exposing them to third-party platforms.
 
 ---
 
