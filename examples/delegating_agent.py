@@ -1,6 +1,5 @@
 import os
 import asyncio
-from typing import Optional
 from dotenv import load_dotenv
 
 from agno.agent import Agent
@@ -35,7 +34,7 @@ async def ask_researcher(question: str) -> str:
             input_text=question,
             timeout=120.0  # On laisse 2 minutes au chercheur pour répondre
         )
-        print(f"[Manager] Reponse recue du Chercheur.")
+        print("[Manager] Reponse recue du Chercheur.")
         return result
     except Exception as e:
         print(f"[Manager] Echec de la delegation : {e}")
